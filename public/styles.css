@@ -1378,7 +1378,7 @@ html.embed-mode .stage-wrap    { position: absolute; inset: 0; width: 100% !impo
      bottom sheet, and the settings pane must reach .editor-shell's flex
      layout directly. `display: contents` makes the drawer wrappers vanish
      from layout without moving the DOM — which matters because the toolbar
-     clicks buttons inside them (see D4/D6 in docs/shell-decisions.md).
+     clicks buttons inside them, so they must stay in the DOM.
      `!important` on the drawer because it beats Bootstrap's own
      `.collapse:not(.show) { display: none }`. */
   .editor-rail,
@@ -2133,7 +2133,7 @@ html.embed-mode .controls-col {
 
 /* ── Content panes (Media / Elements / Icons) ────────────────────────
    Formerly one "Assets" panel with a 4-tab strip picking between these —
-   split into three rail destinations (see ROADMAP.md "Rail reorg"), so the
+   split into three rail destinations, so the
    tab-strip-specific rules that used to live here are gone. What's left is
    genuinely shared geometry: each pane is a flex column so its picker's grid
    scrolls under a sticky header rather than the whole pane scrolling. */

@@ -2,8 +2,8 @@
 // Elements / Icons pick should land on.
 //
 // Those three used to be tabs inside one "Assets" panel; this module used
-// to own tab-switching too (see git history / ROADMAP.md "Rail reorg" for
-// why that split). Each is now its own rail button and drawer-section, so
+// to own tab-switching too; they were split because the rail scales to any
+// number of items and the tab strip did not. Each is now its own rail button and drawer-section, so
 // tab-switching is gone — what's still genuinely shared across all three is
 // ADD-vs-REPLACE target state, since Replace can be reached from any of
 // them (a photo-type layer's media can come from Media, Elements, or

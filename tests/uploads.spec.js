@@ -55,7 +55,7 @@ test.describe('File uploads', () => {
 
   // FIXME: a fresh scene no longer has a 'photo' layer or its nav row — the
   // primary photo is added from the Media rail now. Rewrite against that flow.
-  // See tests/E2E-TRIAGE.md.
+  //
   test.fixme('photo layer upload — file input exists and accepts image', async ({ page }) => {
     // Open the photo layer panel first
     await page.locator('button.editor-nav-layer[data-layer="photo"]').click();

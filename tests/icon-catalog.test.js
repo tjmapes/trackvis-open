@@ -7,7 +7,7 @@ import {
 
 // The catalogue IS the directory listing — naming carries the metadata, so
 // dropping a file in adds an icon with no code change. These tests pin the
-// naming contract, because a silent parse failure means an icon the owner added
+// naming contract, because a silent parse failure means an icon someone added
 // simply never appears and nothing says why.
 
 test('parses platform and shape out of a filename', () => {

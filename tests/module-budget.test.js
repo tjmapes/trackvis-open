@@ -179,7 +179,7 @@ const BUDGET = {
   // is. The real reduction is extracting the lock subsystem into its own
   // module — it needs only a lock-state lookup and an id, so it is a small
   // boundary — but doing that mid-fix, just before a merge to master, trades a
-  // known bug for an unknown one. Logged as follow-up in ROADMAP.md.
+  // known bug for an unknown one. Left as a good follow-up refactor.
   // 10470 -> 10049: the three layer-panel builders (text, image, photo) and
   // the font table moved out to public/layer-panel-html.js + public/fonts.js.
   // Pure string builders — id in, HTML out — so tests/layer-panel-html.test.js
@@ -438,7 +438,7 @@ const BUDGET = {
   // render path (drawImageOverlayLayer) already supported it, the panel
   // template just never got the toggle+grid. Added, wired id-for-id off
   // mountPhotoLayerPanel's existing pattern for the same controls.
-  // 10229 -> 10244: fixed the blend+FX interaction ROADMAP flagged as a
+  // 10229 -> 10244: fixed the blend+FX interaction that was a
   // known gap when Shapes shipped. _fxSuppressBlend was gated on
   // isPhotoLayer(id) only, so an image/shape layer with both a blend mode
   // and a GLFX effect blended inside the isolated offscreen FX buffer
@@ -823,7 +823,7 @@ const BUDGET = {
   // image and shape layer, reported live against a shape specifically.
   // 2651 -> 2679: non-uniform resize for shapes, deferred when Stage F
   // first shipped ("buildImageProxy untouched, shapes resize uniformly
-  // like every other image-overlay layer" — ROADMAP). Side pills
+  // like every other image-overlay layer"). Side pills
   // (ml/mr/mt/mb) now show only for shapes (buildImageProxy), hidden
   // top/bottom for kind:'line' specifically since its "height" is
   // strokeWidth not a real second dimension. applyImageProxyGeometry

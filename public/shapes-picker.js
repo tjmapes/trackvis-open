@@ -1,7 +1,6 @@
 // Shapes picker — parametric kinds (rect/ellipse/polygon/star/line) plus the
 // mask library's 25 organic silhouettes, reused as fill/stroke geometry
-// instead of a photo crop (ROADMAP.md "Stage F" — two shape sources, one
-// draw path; shape-render.js resolves both to a Path2D the same way).
+// instead of a photo crop (two shape sources, one draw path; shape-render.js resolves both to a Path2D the same way).
 //
 // Parametric tiles are drawn with the real path-building geometry, not a
 // stand-in icon — buildMotionCardGrid's hardcoded value->Lucide-icon lookup

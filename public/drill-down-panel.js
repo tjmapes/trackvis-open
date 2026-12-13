@@ -2,8 +2,7 @@
 // opening a sub-view behind a back button. One controller, reused by every
 // panel that needs this shape — Elements/Graphics today, Stage D's nested
 // settings panels and Shapes' own category grid later — so the show/hide
-// and history logic is written once rather than copy-pasted per panel (see
-// ROADMAP.md "Rail reorg" for why this exists).
+// and history logic is written once rather than copy-pasted per panel.
 //
 // DOM contract, all scoped inside one root element:
 //   [data-drill-view="name"]   one per view, exactly one visible at a time

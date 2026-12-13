@@ -24,7 +24,7 @@ test.describe('New scene', () => {
   // FIXME: `#dropHintImgInput` (the empty-state upload button) no longer
   // exists — the primary photo is added from the Media rail now. The
   // evicted-photoLayerIds recovery this guards is still worth a test; rewrite
-  // against the Media-rail add flow. See tests/E2E-TRIAGE.md.
+  // against the Media-rail add flow.
   test.fixme('photo upload renders after New Scene (evicted photoLayerIds)', async ({ page }) => {
     const errors = [];
     page.on('pageerror', e => errors.push(String(e)));
@@ -157,7 +157,7 @@ test.describe('New scene', () => {
   // FIXME: the Wave panel opens from the Waveform rail (#railWaveform) now, not
   // by clicking a nav-layer row, and #waveStyleSelect is a custom-styled
   // control that needs the panel active first. Rewrite the open sequence.
-  // See tests/E2E-TRIAGE.md.
+  //
   test.fixme('steps waveform does not crash', async ({ page }) => {
     const errors = [];
     page.on('pageerror', e => errors.push(String(e)));

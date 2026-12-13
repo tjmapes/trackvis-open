@@ -2956,7 +2956,7 @@ function getImageMotionTransform() {
   // syncPrimaryPhotoLayerFromGlobals guarantees the two agree at draw time —
   // verified with the ?debug=1 drift diagnostic across every ratio switch in a
   // single page load, which is the check that does NOT depend on the scene
-  // staying still (see ROADMAP slice 4c).
+  // staying still.
   const pl = drawingPhotoLayerOf(_photoDrawId);
   const fx = window.TrackVisEffects;
   const react = getAudioReactStrength(pl);
@@ -3105,7 +3105,7 @@ function getPhotoDrawSource() {
   // syncPrimaryPhotoLayerFromGlobals guarantees the two agree at draw time —
   // verified with the ?debug=1 drift diagnostic across every ratio switch in a
   // single page load, which is the check that does NOT depend on the scene
-  // staying still (see ROADMAP slice 4c).
+  // staying still.
   const pl = drawingPhotoLayerOf(_photoDrawId);
   const vsrc = videoDrawSource();
   if (vsrc) {
@@ -4419,7 +4419,7 @@ function applyGlobalColor(hex) {
 // is applying" symptom users hit.
 //
 // Rather than let those four sliders move and silently do nothing, disable them
-// and say why. Matches the standing decision in ROADMAP: where a combination
+// and say why. This follows the project rule: where a combination
 // genuinely cannot work, disable it with a clear affordance instead of letting
 // it render broken.
 function gradingAvailableFor(layerId) {
@@ -7552,8 +7552,7 @@ function addImageLayer() {
   // front of the array and so still drew on top, burying the image layer
   // completely — confirmed live: a placed shape was 100% invisible, pixel-
   // verified, until this changed. Shapes are the first real UI path that
-  // exercises this function, per ROADMAP.md's own note that it was
-  // previously unreachable.
+  // exercises this function; before them it was unreachable from the UI.
   // FIRST existing image layer's index, not last — array FRONT is the TOP
   // of the visual stack (see comment above), so inserting before the
   // frontmost one puts each newly-placed shape above every earlier one,
@@ -8355,9 +8354,9 @@ function saveSettingsNow() {
   } catch (err) {
     // This used to be a silent no-op. A single failure anywhere in the
     // snapshot/serialize/persist chain (a quota-exceeded localStorage write,
-    // a serialization edge case) killed BOTH local and cloud persistence for
+    // a serialization edge case) killed persistence for
     // every edit after it, with nothing thrown to the console and nothing
-    // shown on screen — confirmed live: a real scene never reached Supabase
+    // shown on screen — confirmed live: a real scene never reached storage
     // at all, and reload silently reverted to the last save that HAD landed,
     // many edits earlier. One toast per failure streak, not per throttled
     // call, so a persistent failure doesn't spam every ~150ms.

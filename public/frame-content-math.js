@@ -24,7 +24,7 @@
 //
 //  3. Cropping becomes expressible. The frame is the crop rectangle and the
 //     content transform is what the crop reveals — which is exactly the
-//     interaction the owner asked for (side handles resize the frame, corners
+//     interaction the editor wants (side handles resize the frame, corners
 //     scale both, double-click enters crop mode).
 //
 // The invariant, and the one rule everything else defends: CONTENT ALWAYS
@@ -105,8 +105,7 @@ export function contentRect(frame, content, canvasWidth, canvasHeight, mediaWidt
  *
  * A scale below 1 would expose the frame, so it is raised rather than rejected:
  * growing the frame past its content pulls the content up to fit, which is the
- * behaviour the owner described ("if it goes too big, the image fills the
- * mask"). Offsets are clamped to the slack that actually exists.
+ * intended behaviour: if the frame grows too big, the image fills the mask. Offsets are clamped to the slack that actually exists.
  */
 export function clampContent(content) {
   return {

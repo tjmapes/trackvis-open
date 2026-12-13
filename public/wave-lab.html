@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Wave Lab — TrackVis</title>
+<!--
+  A bench for waveform styles, not part of the app.
+
+  Deliberately standalone: it shares no code with main.js, so the editor's
+  renderer can change without breaking the bench and vice versa. These are
+  sketches meant to be judged by eye and then ported, not the production
+  drawing code.
+
+  The interesting ones are at the top. Everything below the divider is a
+  reimplementation of a style the editor already ships, there for comparison —
+  a new idea only earns its place if it beats what exists.
+-->
+<style>
+  :root {
+    --bg: #0a0b0d;
+    --panel: #131519;
+    --line: #23262c;
+    --ink: #e8eaed;
+    --dim: #8b9098;
+    --accent: #35e0d4;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 14px/1.5 ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif;
+  }
+  header {
+    position: sticky; top: 0; z-index: 5; background: rgba(10,11,13,.92);
+    backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
+    padding: 14px 20px; display: flex; gap: 18px; align-items: center; flex-wrap: wrap;
+  }
+  h1 { font-size: 15px; margin: 0; font-weight: 600; letter-spacing: .01em; }
+  h1 span { color: var(--dim); font-weight: 400; }
+  .controls { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-left: auto; }
+  label { color: var(--dim); font-size: 12px; display: flex; gap: 7px; align-items: center; }
+  button, select, input[type=file]::file-selector-button {
+    background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 7px; padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer;
+  }
+  button:hover { border-color: #3a3f47; }
+  button.on { background: var(--accent); color: #06201e; border-color: var(--accent); font-weight: 600; }
+  input[type=range] { width: 108px; accent-color: var(--accent); }
+  input[type=color] { width: 30px; height: 26px; padding: 0; border: 1px solid var(--line);
+    border-radius: 6px; background: none; cursor: pointer; }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 16px; padding: 20px;
+  }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .tile canvas { display: block; width: 100%; height: 190px; background: #000; }
+  .meta { padding: 10px 13px 12px; }
+  .name { font-weight: 600; font-size: 13px; }
+  .name b { color: var(--accent); font-weight: 600; }
+  .note { color: var(--dim); font-size: 12px; margin-top: 3px; }
+  .divider {
+    grid-column: 1 / -1; display: flex; align-items: center; gap: 14px;
+    color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .09em;
+    margin: 14px 2px 0;
+  }
+  .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .hint { padding: 0 20px 26px; color: var(--dim); font-size: 12.5px; max-width: 70ch; }
+  code { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Wave Lab <span>· styles bench</span></h1>
+  <div class="controls">
+    <button id="src" class="on">Demo signal</button>
+    <label>Track <input type="file" id="file" accept="audio/*"></label>
+    <label>Gain <input type="range" id="gain" min="0.3" max="3" step="0.05" value="1.2"></label>
+    <label>Colour <input type="color" id="color" value="#35e0d4"></label>
+    <button id="play">Pause</button>
+  </div>
+</header>
+
+<div class="grid" id="grid"></div>
+
+<p class="hint">
+  Each tile shares one analyser, so they respond to the same audio at the same
+  instant and can be compared directly. Drop in a real track for anything you
+  intend to judge — the demo signal is a loop and flatters styles that reward
+  repetition.
+</p>
+
+<script>
+(() => {
+  // ── Audio ────────────────────────────────────────────────────────────────
+  //
+  // One AudioContext and one AnalyserNode feed every tile. Per-tile analysers
+  // would drift apart by a frame or two and make comparison unreliable.
+
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const actx = new AC();
+  const analyser = actx.createAnalyser();
+  analyser.fftSize = 2048;
+  analyser.smoothingTimeConstant = 0.72;
+  const freq = new Uint8Array(analyser.frequencyBinCount);
+  const time = new Uint8Array(analyser.fftSize);
+
+  let node = null;
+  let usingDemo = true;
+  let playing = true;
+
+  /** A looping synthetic signal: a kick-ish pulse, a bass note and a wash of
+   *  noise, so every style has lows, mids and transients to react to. */
+  function startDemo() {
+    stopSource();
+    const bufLen = actx.sampleRate * 4;
+    const buf = actx.createBuffer(1, bufLen, actx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) {
+      const t = i / actx.sampleRate;
+      const beat = t % 0.5;
+      const kick = Math.exp(-beat * 26) * Math.sin(2 * Math.PI * 58 * beat) * 0.9;
+      const bass = Math.sin(2 * Math.PI * 110 * t) * 0.16 * (0.6 + 0.4 * Math.sin(t * 1.7));
+      const air = (Math.random() * 2 - 1) * 0.05 * Math.max(0, Math.sin(t * 0.9));
+      const lead = Math.sin(2 * Math.PI * (330 + 60 * Math.sin(t * 2.3)) * t) * 0.12;
+      d[i] = Math.max(-1, Math.min(1, kick + bass + air + lead));
+    }
+    const s = actx.createBufferSource();
+    s.buffer = buf; s.loop = true;
+    s.connect(analyser);
+    s.start();
+    node = s;
+    usingDemo = true;
+  }
+
+  function stopSource() {
+    if (!node) return;
+    try { node.stop ? node.stop() : node.disconnect(); } catch (_) {}
+    try { node.disconnect(); } catch (_) {}
+    node = null;
+  }
+
+  async function playFile(file) {
+    const buf = await actx.decodeAudioData(await file.arrayBuffer());
+    stopSource();
+    const s = actx.createBufferSource();
+    s.buffer = buf; s.loop = true;
+    s.connect(analyser); s.connect(actx.destination);
+    s.start();
+    node = s; usingDemo = false;
+    document.getElementById('src').classList.remove('on');
+    document.getElementById('src').textContent = file.name.slice(0, 22);
+  }
+
+  // ── Style helpers ────────────────────────────────────────────────────────
+
+  let gain = 1.2;
+  let color = '#35e0d4';
+
+  /** Downsample the FFT to `n` bars, 0..1, with a mild tilt so highs are not
+   *  permanently flat — raw FFT bins fall away steeply and make most styles
+   *  look like a ski slope. */
+  function bands(n) {
+    const out = new Array(n);
+    const usable = Math.floor(freq.length * 0.72);
+    for (let i = 0; i < n; i++) {
+      // Logarithmic buckets: linear ones give three fat bass bars and nothing else.
+      const lo = Math.floor(Math.pow(i / n, 1.7) * usable);
+      const hi = Math.max(lo + 1, Math.floor(Math.pow((i + 1) / n, 1.7) * usable));
+      let sum = 0;
+      for (let j = lo; j < hi; j++) sum += freq[j];
+      const avg = sum / (hi - lo) / 255;
+      out[i] = Math.min(1, avg * gain * (1 + i / n * 0.85));
+    }
+    return out;
+  }
+
+  const rgba = (hex, a) => {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  };
+
+  // ── The styles ───────────────────────────────────────────────────────────
+  //
+  // Each is { name, note, draw(ctx, w, h, state) }. `state` is a per-tile
+  // scratch object, which is how the trailing styles keep their history.
+
+  const NEW = [
+    {
+      name: 'Peak hold', badge: true,
+      note: 'Bars, plus a line that marks each band’s recent maximum and falls slowly. This is the effect in the reference — the outline is what the sound just was.',
+      draw(c, w, h, st) {
+        const n = 64, b = bands(n), bw = w / n;
+        st.peaks = st.peaks || new Array(n).fill(0);
+        c.fillStyle = rgba(color, 0.9);
+        for (let i = 0; i < n; i++) {
+          const v = b[i] * h * 0.8;
+          c.fillRect(i * bw, h - v, bw - 1, v);
+          st.peaks[i] = Math.max(b[i], st.peaks[i] - 0.006);
+        }
+        c.strokeStyle = 'rgba(255,255,255,.85)';
+        c.lineWidth = 1.5;
+        c.beginPath();
+        for (let i = 0; i < n; i++) {
+          const y = h - st.peaks[i] * h * 0.8;
+          i ? c.lineTo(i * bw + bw / 2, y) : c.moveTo(i * bw + bw / 2, y);
+        }
+        c.stroke();
+      },
+    },
+    {
+      name: 'Ghost trail', badge: true,
+      note: 'The canvas is never cleared, only dimmed. Every frame leaves a fading copy of itself, so motion smears into the past.',
+      draw(c, w, h, st) {
+        c.fillStyle = 'rgba(0,0,0,.10)';       // the dim, not a clear
+        c.fillRect(0, 0, w, h);
+        const n = 96, b = bands(n);
+        c.strokeStyle = rgba(color, 0.95);
+        c.lineWidth = 2;
+        c.beginPath();
+        for (let i = 0; i < n; i++) {
+          const y = h - b[i] * h * 0.82;
+          i ? c.lineTo((i / (n - 1)) * w, y) : c.moveTo(0, y);
+        }
+        c.stroke();
+      },
+      noClear: true,
+    },
+    {
+      name: 'Spectrogram scroll', badge: true,
+      note: 'Time runs left to right: each frame is one column, older frames shift away. The whole clip is visible at once.',
+      draw(c, w, h, st) {
+        // Keeps the last N columns of band data and redraws them every frame,
+        // rather than scrolling pixels. Three attempts at the pixel-shift
+        // version — drawImage onto the same canvas, then via an offscreen
+        // buffer, then with globalCompositeOperation 'copy' — all left a single
+        // column stuck at the right edge. Redrawing from data is more work per
+        // frame and is obviously correct, which at this size is the better
+        // trade.
+        const COL = 3, n = 56;
+        const cols = Math.ceil(w / COL);
+        st.hist = st.hist || [];
+        st.hist.push(bands(n));
+        while (st.hist.length > cols) st.hist.shift();
+
+        const rowH = h / n;
+        for (let x = 0; x < st.hist.length; x++) {
+          const col = st.hist[st.hist.length - 1 - x];
+          const px = w - (x + 1) * COL;
+          for (let i = 0; i < n; i++) {
+            // A brightness ramp, not raw alpha: mapping amplitude straight to
+            // alpha left every quiet bin near zero and the tile read as black.
+            // Gamma well below 1 and a lifted floor: at 4% lightness the quiet
+            // bins were painted but read as black, and the tile looked like it
+            // was not scrolling at all when it was.
+            const v = Math.pow(Math.min(1, col[i]), 0.42);
+            c.fillStyle = `hsl(${190 - v * 45} ${55 + v * 45}% ${9 + v * 56}%)`;
+            c.fillRect(px, h - (i + 1) * rowH, COL + 0.5, rowH + 0.5);
+          }
+        }
+      },
+    },
+    {
+      name: 'Filled area + peak', badge: true,
+      note: 'The reference almost exactly: a filled body under the curve with a bright edge, and the held peak drawn above it.',
+      draw(c, w, h, st) {
+        const n = 80, b = bands(n);
+        st.peaks = st.peaks || new Array(n).fill(0);
+        const grd = c.createLinearGradient(0, 0, 0, h);
+        grd.addColorStop(0, rgba(color, 0.5));
+        grd.addColorStop(1, rgba(color, 0.02));
+        c.beginPath();
+        c.moveTo(0, h);
+        for (let i = 0; i < n; i++) c.lineTo((i / (n - 1)) * w, h - b[i] * h * 0.78);
+        c.lineTo(w, h); c.closePath();
+        c.fillStyle = grd; c.fill();
+        c.strokeStyle = rgba(color, 1); c.lineWidth = 2;
+        c.beginPath();
+        for (let i = 0; i < n; i++) {
+          const y = h - b[i] * h * 0.78;
+          i ? c.lineTo((i / (n - 1)) * w, y) : c.moveTo(0, y);
+        }
+        c.stroke();
+        for (let i = 0; i < n; i++) st.peaks[i] = Math.max(b[i], st.peaks[i] - 0.005);
+        c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1;
+        c.beginPath();
+        for (let i = 0; i < n; i++) {
+          const y = h - st.peaks[i] * h * 0.78;
+          i ? c.lineTo((i / (n - 1)) * w, y) : c.moveTo(0, y);
+        }
+        c.stroke();
+      },
+    },
+    {
+      name: 'Radial trail', badge: true,
+      note: 'The ghosting idea wrapped into a circle. Reads well behind centred cover art.',
+      draw(c, w, h, st) {
+        c.fillStyle = 'rgba(0,0,0,.12)';
+        c.fillRect(0, 0, w, h);
+        const n = 90, b = bands(n);
+        const cx = w / 2, cy = h / 2, r0 = Math.min(w, h) * 0.19;
+        c.strokeStyle = rgba(color, 0.95); c.lineWidth = 2;
+        c.beginPath();
+        for (let i = 0; i <= n; i++) {
+          const k = i % n;
+          const a = (k / n) * Math.PI * 2 - Math.PI / 2;
+          const r = r0 + b[k] * Math.min(w, h) * 0.26;
+          const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+          i ? c.lineTo(x, y) : c.moveTo(x, y);
+        }
+        c.closePath(); c.stroke();
+      },
+      noClear: true,
+    },
+    {
+      name: 'Comet bars', badge: true,
+      note: 'Each bar drags a short tail behind its own last few values — per-band memory rather than a whole-canvas smear.',
+      draw(c, w, h, st) {
+        const n = 40, b = bands(n), bw = w / n;
+        st.hist = st.hist || Array.from({ length: n }, () => []);
+        for (let i = 0; i < n; i++) {
+          const hist = st.hist[i];
+          hist.unshift(b[i]);
+          if (hist.length > 9) hist.pop();
+          for (let k = hist.length - 1; k >= 0; k--) {
+            const v = hist[k] * h * 0.8;
+            c.fillStyle = rgba(color, (1 - k / hist.length) * 0.85);
+            c.fillRect(i * bw + 1, h - v, bw - 3, Math.max(2, v * (1 - k / hist.length)));
+          }
+        }
+      },
+    },
+  ];
+
+  // Reimplementations of what the editor already ships, for comparison.
+  const EXISTING = [
+    { name: 'bars', draw: (c, w, h) => { const n = 48, b = bands(n), bw = w / n;
+      c.fillStyle = rgba(color, .95);
+      for (let i = 0; i < n; i++) c.fillRect(i * bw + 1, h - b[i] * h * .8, bw - 2, b[i] * h * .8); } },
+    { name: 'blocks', draw: (c, w, h) => { const n = 34, b = bands(n), bw = w / n, cell = 9;
+      c.fillStyle = rgba(color, .95);
+      for (let i = 0; i < n; i++) { const k = Math.round(b[i] * h * .8 / cell);
+        for (let j = 0; j < k; j++) c.fillRect(i * bw + 1, h - (j + 1) * cell + 2, bw - 3, cell - 3); } } },
+    { name: 'line', draw: (c, w, h) => { const n = 110, b = bands(n);
+      c.strokeStyle = rgba(color, 1); c.lineWidth = 2; c.beginPath();
+      for (let i = 0; i < n; i++) { const y = h - b[i] * h * .8; i ? c.lineTo(i / (n - 1) * w, y) : c.moveTo(0, y); } c.stroke(); } },
+    { name: 'fill', draw: (c, w, h) => { const n = 110, b = bands(n);
+      c.beginPath(); c.moveTo(0, h);
+      for (let i = 0; i < n; i++) c.lineTo(i / (n - 1) * w, h - b[i] * h * .8);
+      c.lineTo(w, h); c.closePath(); c.fillStyle = rgba(color, .8); c.fill(); } },
+    { name: 'mirror', draw: (c, w, h) => { const n = 48, b = bands(n), bw = w / n, m = h / 2;
+      c.fillStyle = rgba(color, .95);
+      for (let i = 0; i < n; i++) { const v = b[i] * h * .42;
+        c.fillRect(i * bw + 1, m - v, bw - 2, v); c.fillRect(i * bw + 1, m, bw - 2, v); } } },
+    { name: 'dots', draw: (c, w, h) => { const n = 46, b = bands(n), bw = w / n;
+      c.fillStyle = rgba(color, .95);
+      for (let i = 0; i < n; i++) { c.beginPath();
+        c.arc(i * bw + bw / 2, h - b[i] * h * .78, Math.max(1.5, bw * .22), 0, 7); c.fill(); } } },
+    { name: 'pills', draw: (c, w, h) => { const n = 34, b = bands(n), bw = w / n;
+      c.fillStyle = rgba(color, .95);
+      for (let i = 0; i < n; i++) { const v = Math.max(bw * .6, b[i] * h * .78);
+        c.beginPath(); c.roundRect(i * bw + 2, h - v, bw - 4, v, bw); c.fill(); } } },
+    { name: 'spectrum', draw: (c, w, h) => { const n = 96, b = bands(n), bw = w / n;
+      for (let i = 0; i < n; i++) { c.fillStyle = `hsl(${180 + i / n * 120} 85% ${35 + b[i] * 35}%)`;
+        c.fillRect(i * bw, h - b[i] * h * .82, bw + .5, b[i] * h * .82); } } },
+    { name: 'ridge', draw: (c, w, h) => { const n = 70, b = bands(n), m = h / 2;
+      c.strokeStyle = rgba(color, 1); c.lineWidth = 2;
+      for (const dir of [-1, 1]) { c.beginPath();
+        for (let i = 0; i < n; i++) { const y = m + dir * b[i] * h * .4; i ? c.lineTo(i / (n - 1) * w, y) : c.moveTo(0, y); }
+        c.stroke(); } } },
+    { name: 'orb', draw: (c, w, h) => { const n = 72, b = bands(n);
+      const cx = w / 2, cy = h / 2, r0 = Math.min(w, h) * .2;
+      c.fillStyle = rgba(color, .8); c.beginPath();
+      for (let i = 0; i <= n; i++) { const k = i % n, a = k / n * Math.PI * 2;
+        const r = r0 + b[k] * Math.min(w, h) * .24;
+        const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; i ? c.lineTo(x, y) : c.moveTo(x, y); }
+      c.closePath(); c.fill(); } },
+    { name: 'steps', draw: (c, w, h) => { const n = 26, b = bands(n), bw = w / n;
+      c.strokeStyle = rgba(color, 1); c.lineWidth = 2.5; c.beginPath();
+      for (let i = 0; i < n; i++) { const y = h - b[i] * h * .78;
+        c.lineTo(i * bw, y); c.lineTo((i + 1) * bw, y); } c.stroke(); } },
+    { name: 'comb', draw: (c, w, h) => { const n = 60, b = bands(n), bw = w / n, m = h / 2;
+      c.strokeStyle = rgba(color, .95); c.lineWidth = Math.max(1, bw * .3);
+      for (let i = 0; i < n; i++) { const v = b[i] * h * .4; c.beginPath();
+        c.moveTo(i * bw + bw / 2, m - v); c.lineTo(i * bw + bw / 2, m + v); c.stroke(); } } },
+  ];
+
+  // ── Build the grid ───────────────────────────────────────────────────────
+
+  const grid = document.getElementById('grid');
+  const tiles = [];
+
+  function addTile(style, isNew) {
+    const el = document.createElement('div');
+    el.className = 'tile';
+    el.innerHTML = `<canvas></canvas><div class="meta">
+      <div class="name">${isNew ? '<b>new</b> · ' : ''}${style.name}</div>
+      ${style.note ? `<div class="note">${style.note}</div>` : ''}</div>`;
+    grid.appendChild(el);
+    const canvas = el.querySelector('canvas');
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const resize = () => {
+      canvas.width = Math.round(canvas.clientWidth * dpr);
+      canvas.height = Math.round(canvas.clientHeight * dpr);
+    };
+    resize();
+    addEventListener('resize', resize);
+    tiles.push({ style, ctx: canvas.getContext('2d'), canvas, state: {} });
+  }
+
+  NEW.forEach((s) => addTile(s, true));
+  const div = document.createElement('div');
+  div.className = 'divider';
+  div.textContent = 'Already in the editor';
+  grid.appendChild(div);
+  EXISTING.forEach((s) => addTile(s, false));
+
+  // ── Loop ─────────────────────────────────────────────────────────────────
+
+  function frame() {
+    requestAnimationFrame(frame);
+    if (!playing) return;
+    analyser.getByteFrequencyData(freq);
+    analyser.getByteTimeDomainData(time);
+    for (const t of tiles) {
+      const { ctx: c, canvas } = t;
+      if (!t.style.noClear) c.clearRect(0, 0, canvas.width, canvas.height);
+      c.save();
+      try { t.style.draw(c, canvas.width, canvas.height, t.state); } catch (_) {}
+      c.restore();
+    }
+  }
+  frame();
+
+  // ── Controls ─────────────────────────────────────────────────────────────
+
+  document.getElementById('gain').oninput = (e) => { gain = +e.target.value; };
+  document.getElementById('color').oninput = (e) => { color = e.target.value; };
+  document.getElementById('file').onchange = (e) => {
+    const f = e.target.files[0];
+    if (f) { actx.resume(); playFile(f); }
+  };
+  document.getElementById('src').onclick = (e) => {
+    actx.resume(); startDemo();
+    e.target.classList.add('on'); e.target.textContent = 'Demo signal';
+  };
+  document.getElementById('play').onclick = (e) => {
+    playing = !playing;
+    e.target.textContent = playing ? 'Pause' : 'Play';
+    if (playing) actx.resume();
+  };
+
+  // Autoplay is blocked until a gesture; the demo starts silent-but-analysing
+  // so the tiles are alive on load rather than showing twelve black boxes.
+  startDemo();
+  addEventListener('pointerdown', () => actx.resume(), { once: true });
+})();
+</script>
+</body>
+</html>

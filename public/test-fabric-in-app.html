@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex, follow">
+<title>TrackVis — Fabric-in-app Concept</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<link rel="stylesheet" href="/styles.css">
+<script src="https://cdn.jsdelivr.net/npm/fabric@7.4.0/dist/index.min.js"></script>
+<style>
+/* Concept-only additions. Everything else on the page (.app/.main/.preview-col/
+   .editor-nav-pane/.editor-settings-pane/.tv-row/.settings-group/etc.) is the
+   REAL styles.css, unmodified — this is the actual app chrome, not a mockup of it. */
+.concept-banner {
+  background: #16181d; color: #fff; font-size: .78rem; padding: 8px 16px;
+  text-align: center; position: relative; z-index: 10;
+}
+.concept-banner b { color: #ffd166; }
+
+/* Rounded outer corners on .preview-col are the normal panel treatment (matches
+   every other panel, and production) — that's not what "hidden bounding box" meant
+   and shouldn't have been stripped. What actually needed fixing was .preview-stage's
+   padding (1rem/1.25rem in the real stylesheet): the canvas was being sized with
+   getBoundingClientRect(), which includes that padding, while being laid out as a
+   centered child *inside* the padded content-box — an oversized child centered in a
+   smaller box overflows unevenly once translated back to the outer edges, because
+   the padding itself isn't symmetric (16px top vs 20px sides/bottom). That's the
+   actual cause of the left/top-vs-right/bottom mismatch. Fix: remove the padding
+   entirely so there's no box-model mismatch left to produce it, and no gap either,
+   matching "the whole container should be checkerboard." The canvas keeps the same
+   border-radius as the panel so it still reads as one clean rounded card.
+   overflow:visible (which the very first version of this concept needed, back when
+   the canvas element itself was made bigger than its container so it could spill
+   past the visible "page") is gone too — now that the canvas always matches its
+   container exactly and zoom/pan happen inside Fabric's own viewport transform
+   instead of the element growing, nothing needs to spill outside .preview-col
+   anymore, and leaving overflow:visible on was exactly what let the square
+   checkerboard/canvas paint straight over the panel's rounded corners rather than
+   being clipped to them. */
+.preview-stage.pasteboard {
+  padding: 0 !important;
+  background: repeating-conic-gradient(#e8e9ee 0% 25%, var(--tv-bg) 0% 50%) 50% / 18px 18px;
+}
+/* #fabricStageWrap also carries the real .stage-wrap class (production's small,
+   floating, rounded "video card" box) — but here it's stretched to fill the entire
+   pasteboard, not just the export frame, so .stage-wrap's own border-radius +
+   overflow:hidden was clipping the checkerboard into a rounded shape wherever the
+   frame panned out of view. The outer .preview-col already rounds/clips the whole
+   panel; this box just needs to be a plain rectangle. */
+#fabricStageWrap { position: relative; box-shadow: none !important; background: transparent !important; border-radius: 0 !important; overflow: visible !important; }
+/* No border-radius here: .preview-col already clips its content to a rounded rect
+   via its own overflow:hidden + border-radius. Rounding the canvas ITSELF too was a
+   second, redundant clip that didn't align pixel-for-pixel with the parent's, which
+   is what produced the notched/glitchy corner artifact. The parent clip alone is
+   enough since the canvas fills the parent exactly. */
+
+.floating-toolbar {
+  position: absolute; transform: translateX(-50%); z-index: 6;
+  display: none; align-items: center; gap: 2px;
+  background: #fff; border: 1px solid var(--tv-line-strong); border-radius: 999px;
+  padding: 4px; box-shadow: 0 6px 18px -6px rgba(16,18,23,.25);
+}
+.floating-toolbar button {
+  width: 30px; height: 30px; border: none; background: transparent; border-radius: 999px;
+  display: grid; place-items: center; color: var(--tv-ink-soft); cursor: pointer; font-size: .9rem;
+}
+.floating-toolbar button:hover { background: var(--tv-bg); color: var(--tv-ink); }
+
+.zoom-control {
+  position: absolute; bottom: 28px; left: 14px; z-index: 5;
+  display: flex; align-items: center; gap: 2px;
+  background: #fff; border: 1px solid var(--tv-line-strong); border-radius: 999px; padding: 3px;
+}
+.zoom-control button {
+  border: none; background: transparent; color: var(--tv-ink-soft); border-radius: 999px;
+  display: grid; place-items: center; cursor: pointer;
+}
+.zoom-control button:hover { background: var(--tv-bg); color: var(--tv-ink); }
+.zoom-control #zoomOutBtn, .zoom-control #zoomInBtn { width: 26px; height: 26px; font-size: .9rem; }
+.zoom-control #zoomFitBtn { font-size: .74rem; font-weight: 600; padding: 0 8px; height: 26px; min-width: 48px; }
+
+.angle-readout {
+  position: absolute; bottom: 28px; right: 14px; z-index: 5;
+  font-size: .78rem; font-weight: 600; color: var(--tv-ink-soft);
+  background: #fff; border: 1px solid var(--tv-line-strong); border-radius: 999px;
+  padding: 5px 12px; cursor: default;
+}
+.angle-readout.is-zero { cursor: default; opacity: .6; }
+.angle-readout:not(.is-zero) { cursor: pointer; color: var(--tv-ink); }
+.angle-readout:not(.is-zero):hover { border-color: #693bff; color: #693bff; }
+
+.removed-note {
+  font-size: .72rem; color: var(--tv-ink-soft); background: var(--tv-bg);
+  border: 1px dashed var(--tv-line-strong); border-radius: 8px; padding: 8px 10px; margin-bottom: 14px;
+}
+</style>
+</head>
+<body class="stage-ready">
+
+<div class="concept-banner">Prototype only — not wired into the real app, not committed. Testing: <b>real header + nav + settings chrome</b> with a live Fabric.js canvas + pasteboard replacing the static preview.</div>
+
+<div class="app" style="opacity:1">
+  <header class="d-flex align-items-center justify-content-between px-3 px-lg-4 py-2">
+    <div class="d-flex align-items-center gap-3 gap-lg-4">
+      <a class="d-flex align-items-center gap-2 text-decoration-none" href="#">
+        <span class="tv-brand-mark" aria-hidden="true"><i class="bi bi-disc-fill" style="font-size:15px"></i></span>
+        <span class="fw-bold" style="font-size:1.05rem;color:var(--tv-ink)">TrackVis</span>
+      </a>
+      <span class="nav-hint d-none d-md-inline">Add a track to preview.</span>
+    </div>
+    <div class="d-flex align-items-center gap-2 gap-lg-3">
+      <a class="btn tv-btn-ghost btn-sm d-none d-sm-inline-flex align-items-center gap-2 text-decoration-none" href="#"><i class="bi bi-chat-heart" aria-hidden="true"></i><span>Feedback</span></a>
+      <a class="btn tv-btn-ghost btn-sm d-none d-sm-inline-flex align-items-center gap-2 text-decoration-none" href="#"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i><span>Templates</span></a>
+      <button type="button" class="btn tv-btn-ghost btn-sm d-none d-sm-inline-flex align-items-center gap-2"><i class="bi bi-play-fill" aria-hidden="true"></i><span>Preview</span></button>
+      <button type="button" class="btn tv-btn-ink btn-sm d-none d-sm-inline-flex align-items-center gap-2"><i class="bi bi-download" aria-hidden="true"></i><span>Download</span></button>
+      <button type="button" class="btn tv-btn-ghost btn-sm d-flex align-items-center gap-2">Account <i class="bi bi-chevron-down" style="font-size:.7rem" aria-hidden="true"></i></button>
+    </div>
+  </header>
+
+  <div class="main">
+    <div class="preview-col">
+      <div class="preview-toolbar">
+        <span class="preview-toolbar-label">Preview</span>
+        <button type="button" class="preview-format-pill">New scene</button>
+      </div>
+      <div class="preview-stage pasteboard" style="position:relative">
+        <div class="stage-wrap" id="fabricStageWrap">
+          <canvas id="fabricStage"></canvas>
+        </div>
+        <button type="button" id="angleReadout" class="angle-readout" title="Click to reset rotation only">0°</button>
+        <div class="zoom-control">
+          <button type="button" id="zoomOutBtn" title="Zoom out"><i class="bi bi-dash"></i></button>
+          <button type="button" id="zoomFitBtn" title="Fit to frame">100%</button>
+          <button type="button" id="zoomInBtn" title="Zoom in"><i class="bi bi-plus"></i></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls-col">
+      <div class="editor-shell">
+        <nav class="editor-nav-pane">
+          <div class="p-3">
+            <div id="formatControls">
+              <div class="tv-section-label mb-2">Format</div>
+              <div class="tv-segment w-100" role="group" aria-label="Aspect ratio">
+                <button type="button" class="seg-btn" data-ratio="square">1:1</button>
+                <button type="button" class="seg-btn" data-ratio="portrait">4:5</button>
+                <button type="button" class="seg-btn active" data-ratio="story">9:16</button>
+              </div>
+            </div>
+          </div>
+          <div class="editor-tab-list px-2 pb-2">
+            <button type="button" class="tv-row">
+              <span class="tv-row-ic"><i class="bi bi-music-note-beamed" aria-hidden="true"></i></span>
+              <span class="flex-grow-1">Song</span>
+              <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="tv-row">
+              <span class="tv-row-ic"><i class="bi bi-palette" aria-hidden="true"></i></span>
+              <span class="flex-grow-1">Scene</span>
+              <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="d-flex align-items-center justify-content-between mb-1 mt-1 px-3">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-stack text-secondary" style="font-size:.85rem" aria-hidden="true"></i>
+              <span class="tv-section-label">Elements</span>
+            </div>
+          </div>
+          <div class="editor-layer-list">
+            <button type="button" class="tv-row is-active">
+              <span class="tv-row-ic"><i class="bi bi-camera" aria-hidden="true"></i></span>
+              <span class="flex-grow-1">IMG_2642 - seal safari…</span>
+            </button>
+          </div>
+        </nav>
+
+        <div class="editor-settings-pane">
+          <div class="panel">
+            <div class="control-group p-3">
+              <div class="settings-section-label mb-2">Photo / Video</div>
+
+              <div class="removed-note">
+                <i class="bi bi-info-circle" aria-hidden="true"></i>
+                Rotate, position, and scale used to be sliders in this panel — they're removed here because Fabric now handles them directly on-canvas (drag to move/resize, rotate handle above the image).
+              </div>
+
+              <div class="settings-group">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                  <span class="text-muted small">Border</span>
+                  <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" role="switch" checked></div>
+                </div>
+                <div class="slider-row mb-2"><span class="text-muted small">Width</span><input type="range" class="form-range" min="1" max="60" value="14"><span class="slider-value">14px</span></div>
+                <div class="tv-segment w-100 mb-2" role="group">
+                  <button type="button" class="seg-btn active">Solid</button>
+                  <button type="button" class="seg-btn">Dashed</button>
+                  <button type="button" class="seg-btn">Dotted</button>
+                </div>
+              </div>
+
+              <div class="settings-group">
+                <div class="settings-section-label">Shadow</div>
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                  <span class="text-muted small">Enabled</span>
+                  <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" role="switch"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { sessionGet } from '/storage-db.js';
+const RATIOS = {
+  square:   { w: 1, h: 1 },
+  portrait: { w: 4, h: 5 },
+  story:    { w: 9, h: 16 },
+};
+// VIEWPORT is the canvas element's actual on-screen pixel size. Earlier this was a
+// fixed guess (480x620) picked to "reliably fit" — but a fixed size smaller than the
+// actual .preview-stage container creates exactly the bug just found: the checkerboard
+// CSS background covers the whole panel, while the real interactive canvas underneath
+// it is a smaller box, invisible because it's transparent. Anything positioned above
+// that box's own edge gets clipped there, even with visible checkerboard still above
+// it on screen — a genuine hidden boundary, not a rendering artifact. Fix: measure the
+// actual container and size the canvas to match exactly, so the whole checkerboard
+// area really is the canvas, with no invisible inner box. Re-measured on window resize.
+const stageEl = document.querySelector('.preview-stage');
+function measureViewport() {
+  const r = stageEl.getBoundingClientRect();
+  return { w: Math.floor(r.width), h: Math.floor(r.height) };
+}
+const initialViewport = measureViewport();
+let VIEWPORT_W = initialViewport.w, VIEWPORT_H = initialViewport.h;
+const WORLD_PAD = 500; // fixed anchor for the frame in content space — arbitrary, since
+                       // zoomToFit always pans to center on the frame regardless of where
+                       // it sits in the world
+
+let currentRatio = 'story';
+const FRAME_H = 480; // fixed reference height for the frame inside the fabric canvas
+
+function frameSize(ratioKey) {
+  const r = RATIOS[ratioKey];
+  const h = FRAME_H;
+  const w = Math.round(h * (r.w / r.h));
+  return { w, h };
+}
+
+const canvas = new fabric.Canvas('fabricStage', {
+  width: VIEWPORT_W, height: VIEWPORT_H,
+  backgroundColor: 'transparent',
+  uniScaleKey: null, // no modifier-key bypass for the uniform-scale lock
+});
+
+let frameRect;
+let photo;
+let frameBoundsLive;
+
+function drawFrame(ratioKey) {
+  const { w, h } = frameSize(ratioKey);
+  const left = WORLD_PAD, top = WORLD_PAD;
+  if (frameRect) canvas.remove(frameRect);
+  frameRect = new fabric.Rect({
+    left, top, width: w, height: h,
+    originX: 'left', originY: 'top',
+    fill: 'rgba(0,0,0,0.85)', stroke: '#e0393e', strokeWidth: 2,
+    selectable: false, evented: false, hoverCursor: 'default',
+  });
+  canvas.add(frameRect);
+  canvas.sendObjectToBack(frameRect);
+  frameBoundsLive = { left, top, w, h };
+  return frameBoundsLive;
+}
+
+const frameBounds = drawFrame(currentRatio);
+
+// Zoom — lets the frame fill the view instead of always showing the full pasteboard.
+// The canvas element's own CSS size never changes; zoom/pan (Fabric's viewportTransform)
+// just controls which slice of the (now much bigger, PASTEBOARD_MARGIN:260) content
+// area is visible within it — same model as Figma/Canva: content extends past the
+// visible viewport, zoom decides how much of it you see.
+let currentZoom = 1;
+function frameCenter() {
+  return { x: frameBoundsLive.left + frameBoundsLive.w / 2, y: frameBoundsLive.top + frameBoundsLive.h / 2 };
+}
+const ZOOM_FIT_PAD = 24;
+// Matches Canva's own zoom menu (10%–300%, plus Fit/Fill) — zooming past Fit is
+// expected and fine; content going off the fixed viewport at high zoom is normal
+// (same as Canva), resolved by panning (Space+drag, or scroll), not by capping zoom.
+const ZOOM_MAX = 3;
+function maxZoomForFrame() {
+  return Math.min(canvas.width / (frameBoundsLive.w + ZOOM_FIT_PAD * 2), canvas.height / (frameBoundsLive.h + ZOOM_FIT_PAD * 2));
+}
+function setZoomCentered(zoom, centerX, centerY) {
+  zoom = Math.max(0.2, Math.min(zoom, ZOOM_MAX));
+  canvas.setViewportTransform([zoom, 0, 0, zoom, canvas.width / 2 - centerX * zoom, canvas.height / 2 - centerY * zoom]);
+  currentZoom = zoom;
+  const label = document.getElementById('zoomFitBtn');
+  if (label) label.textContent = Math.round(zoom * 100) + '%';
+  // The floating toolbar's screen position is only recomputed on select/move/scale/
+  // rotate — none of which fire on zoom or pan, even though both change where the
+  // selected object actually renders on screen. Without this, the toolbar goes stale
+  // (and visibly disconnects from the object) the moment you zoom or pan with
+  // something selected. positionToolbar is defined later in this file but hoisted —
+  // safe to call here since this function is only ever invoked after full page load.
+  positionToolbar();
+}
+function zoomToFit() {
+  const c = frameCenter();
+  setZoomCentered(maxZoomForFrame(), c.x, c.y);
+}
+function zoomBy(factor) {
+  const c = frameCenter();
+  setZoomCentered(currentZoom * factor, c.x, c.y);
+}
+window.addEventListener('resize', () => {
+  const v = measureViewport();
+  VIEWPORT_W = v.w; VIEWPORT_H = v.h;
+  canvas.setDimensions({ width: v.w, height: v.h });
+  zoomToFit();
+});
+document.getElementById('zoomInBtn').addEventListener('click', () => zoomBy(1.25));
+document.getElementById('zoomOutBtn').addEventListener('click', () => zoomBy(1 / 1.25));
+document.getElementById('zoomFitBtn').addEventListener('click', zoomToFit);
+
+// Pan — hold Space and drag, the standard Figma/Photoshop "hand tool" convention.
+// canvas.skipTargetFind disables object hit-testing entirely while held, so a
+// space-drag always pans regardless of what's underneath the cursor, rather than
+// moving whatever object happens to be there. Fit (above) is the "recenter" action —
+// it's already called on load and on ratio switch, so panning never strands you
+// somewhere with no way back except hunting for the frame manually.
+let spaceDown = false, isPanning = false, lastPan = null;
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space' && !spaceDown) {
+    spaceDown = true;
+    canvas.skipTargetFind = true;
+    canvas.defaultCursor = 'grab';
+    canvas.renderAll();
+    e.preventDefault(); // stop the page itself from scrolling on Space
+  }
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'Space') {
+    spaceDown = false;
+    canvas.skipTargetFind = false;
+    canvas.defaultCursor = 'default';
+    canvas.renderAll();
+  }
+});
+canvas.on('mouse:down', opt => {
+  if (!spaceDown) return;
+  isPanning = true;
+  lastPan = { x: opt.e.clientX, y: opt.e.clientY };
+  canvas.setCursor('grabbing');
+});
+canvas.on('mouse:move', opt => {
+  if (!isPanning) return;
+  const dx = opt.e.clientX - lastPan.x, dy = opt.e.clientY - lastPan.y;
+  lastPan = { x: opt.e.clientX, y: opt.e.clientY };
+  canvas.relativePan({ x: dx, y: dy });
+  scheduleToolbarPosition(); // same staleness issue as zoom — panning moves the object
+                             // on screen without firing any event the toolbar listens to
+});
+canvas.on('mouse:up', () => {
+  if (!isPanning) return;
+  isPanning = false;
+  canvas.setCursor(spaceDown ? 'grab' : 'default');
+});
+
+// Scroll-to-pan — the other way (besides Space+drag) to reach whatever's off the
+// fixed viewport at higher zoom. Trackpad two-finger scroll and a mouse wheel both
+// fire as 'mouse:wheel' with deltaX/deltaY on the native event; shift here is the
+// conventional "scroll normally pans vertical, hold shift for horizontal" split.
+canvas.on('mouse:wheel', opt => {
+  const e = opt.e;
+  // Cmd (mac) / Ctrl (windows) + wheel zooms centered on the cursor — the standard
+  // Figma/Canva convention. Trackpad pinch gestures also arrive here as a wheel event
+  // with ctrlKey set (that's the browser's own pinch-to-zoom signal), so this handles
+  // pinch for free too, not just the literal modifier+wheel combo.
+  if (e.metaKey || e.ctrlKey) {
+    const zoomFactor = Math.pow(0.998, e.deltaY);
+    const newZoom = Math.max(0.2, Math.min(currentZoom * zoomFactor, ZOOM_MAX));
+    canvas.zoomToPoint(new fabric.Point(e.offsetX, e.offsetY), newZoom);
+    currentZoom = newZoom;
+    const label = document.getElementById('zoomFitBtn');
+    if (label) label.textContent = Math.round(newZoom * 100) + '%';
+    scheduleToolbarPosition();
+    e.preventDefault();
+    e.stopPropagation();
+    return;
+  }
+  const dx = e.shiftKey ? e.deltaY : e.deltaX;
+  const dy = e.shiftKey ? 0 : e.deltaY;
+  canvas.relativePan({ x: -dx, y: -dy });
+  scheduleToolbarPosition();
+  e.preventDefault();
+  e.stopPropagation();
+});
+
+// Default rotate handle sits above the object (offsetY:-40) — collides with the
+// floating toolbar there. Moving it to the bottom is the same control, just mirrored
+// (confirmed against the actual default: {x:0, y:-0.5, offsetY:-40, actionHandler:
+// rotationWithSnapping, cursorStyleHandler: rotationStyleHandler} — flipping y and
+// offsetY moves it to the opposite edge with identical behavior).
+const bottomRotateControl = new fabric.Control({
+  x: 0, y: 0.5, offsetY: 40,
+  actionHandler: fabric.controlsUtils.rotationWithSnapping,
+  cursorStyleHandler: fabric.controlsUtils.rotationStyleHandler,
+  withConnection: true,
+  actionName: 'rotate',
+});
+
+// Single source of truth for the corner/rotate control setup — applied at creation
+// AND after duplicate. Duplicate needs this reapplied explicitly: Fabric's clone()
+// round-trips through serialization, which doesn't carry over a manually-assigned
+// custom control object (bottomRotateControl) or the setControlsVisibility state —
+// that's what caused the duplicated layer to be missing its rotate handle.
+function applyObjectControls(obj) {
+  obj.set({
+    lockUniScaling: true, lockSkewingX: true, lockSkewingY: true,
+    cornerStyle: 'circle', cornerColor: '#fff', cornerStrokeColor: '#693bff',
+    cornerSize: 12, transparentCorners: false, borderColor: '#693bff',
+  });
+  const isText = obj.isType('textbox');
+  if (isText) {
+    // Text is the one case where a side handle is safe to bring back: Fabric's
+    // Textbox has a dedicated ml/mr control (createTextboxDefaultControls) whose
+    // action is changeWidth, not scale — it adjusts the wrap width and reflows the
+    // paragraph, it doesn't stretch/distort any glyph. That's categorically
+    // different from an image's mid-edge handle (which really would stretch pixels),
+    // so the "no stretch/skew" lockdown doesn't need to rule this out for text.
+    obj.controls = { ...fabric.controlsUtils.createTextboxDefaultControls(), mtr: bottomRotateControl };
+    obj.setControlsVisibility({ mt: false, mb: false, ml: true, mr: true, mtr: true, tl: true, tr: true, bl: true, br: true });
+  } else {
+    obj.controls.mtr = bottomRotateControl;
+    obj.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false, mtr: true, tl: true, tr: true, bl: true, br: true });
+  }
+}
+
+// Shift-GATED rotation snap, not always-on. Object-level snapAngle/snapThreshold
+// (the earlier version) snaps unconditionally during every rotate drag — great for
+// landing on 0/15/30, impossible to use for landing on a fine angle like 3°. Real
+// editors (and the ask here) want snapping as an opt-in modifier, not a permanent
+// floor under every rotation. Fabric has no built-in "hold key to snap" toggle, so
+// this is done by hand: track Shift globally, and only round the angle inside
+// object:rotating when it's held — otherwise the freely-computed angle passes through.
+let shiftDown = false;
+window.addEventListener('keydown', e => { if (e.key === 'Shift') shiftDown = true; });
+window.addEventListener('keyup', e => { if (e.key === 'Shift') shiftDown = false; });
+const ROTATE_SNAP_STEP = 15;
+
+// ── Real data, isolated ─────────────────────────────────────────────────────────
+// Loads your actual saved photo/text instead of a stock photo + placeholder string,
+// by reading the real app's own storage directly (same origin, so localStorage/
+// IndexedDB are shared) — read-only, nothing here writes back, so there's no risk to
+// your real saved settings. Falls back to the stock content if nothing's saved yet
+// (e.g. a fresh browser profile with no prior editing session).
+const STOCK_PHOTO_URL = 'https://images.pexels.com/photos/1029604/pexels-photo-1029604.jpeg?auto=compress&w=800';
+
+async function loadRealPhotoSource() {
+  try {
+    const rec = await sessionGet('image'); // SESSION_IMAGE_KEY in the real app
+    if (rec?.blob instanceof Blob) return { url: URL.createObjectURL(rec.blob), name: rec.name || 'Your photo' };
+    if (rec?.sourceUrl) return { url: rec.sourceUrl, name: rec.name || 'Your photo' };
+  } catch (_) {}
+  return { url: STOCK_PHOTO_URL, name: 'Stock photo (no saved image found)' };
+}
+
+function loadRealTextContent() {
+  try {
+    const raw = localStorage.getItem('trackvis-settings');
+    const settings = raw ? JSON.parse(raw) : null;
+    const layers = settings?.textLayers;
+    for (const id of ['text1', 'text2', 'text3']) {
+      const l = layers?.[id];
+      if (l?.text && l.visible !== false) {
+        return { text: l.text, color: l.color || '#16181d', size: Math.min(l.size || 26, 40), bold: !!l.bold };
+      }
+    }
+  } catch (_) {}
+  return { text: 'Your paragraph text', color: '#16181d', size: 26, bold: false };
+}
+
+// Wrapped in a function and invoked (unawaited) at the very end of this script,
+// after every other top-level const/listener (toolbar, resize handler, etc.) has
+// already run — the same ordering the old .then()-based version got for free, since
+// nothing here ran until the promise resolved well after the rest of the module had
+// finished. Awaiting at the top level instead left a real gap: a `resize` event
+// (fired by the harness resizing the tab right after navigation) landed inside that
+// gap and called zoomToFit() -> positionToolbar() before `const toolbar` further
+// down the file had been declared yet (TDZ crash) — confirmed via the console
+// showing the crash originating from the resize listener, not the initial load path.
+async function loadInitialElements() {
+  const [photoSrc, textContent] = await Promise.all([loadRealPhotoSource(), Promise.resolve(loadRealTextContent())]);
+
+  // Awaited (not .then()) so the photo is added to the canvas BEFORE the text below —
+  // otherwise the async .then() callback lands after the synchronous canvas.add(text)
+  // call that used to follow it, silently putting the photo on top and hiding the text
+  // the moment the two overlap (invisible before only because the old off-center text
+  // position happened to fall outside the photo's bounds).
+  const img = await fabric.FabricImage.fromURL(photoSrc.url);
+  const scale = Math.min(frameBounds.w / img.width, frameBounds.h / img.height);
+  img.set({
+    left: frameBounds.left + frameBounds.w / 2,
+    top: frameBounds.top + frameBounds.h / 2,
+    originX: 'center', originY: 'center',
+    scaleX: scale, scaleY: scale,
+  });
+  applyObjectControls(img);
+  img._initialState = { left: img.left, top: img.top, scaleX: img.scaleX, scaleY: img.scaleY, angle: 0 };
+  photo = img;
+  canvas.add(img);
+
+  const text = new fabric.Textbox(textContent.text, {
+    // originX/Y MUST be 'center' here, matching the photo — Fabric always rotates around
+    // an object's center regardless of origin, so a 'left'/'top'-origin object's left/top
+    // (which mark its corner, not its center) has to shift dramatically during rotation to
+    // keep the center fixed. That's the actual cause of the "flies off screen while
+    // rotating" bug: it wasn't shift or snapping, it reproduced with a plain unmodified
+    // rotation too — confirmed by tracing left/top through synthetic mouse events, which
+    // showed top drifting from 60 to 123+ during a small rotation with no shift involved.
+    // Dead center of the frame, same as the photo — new elements should land where
+    // you're looking, not off to one side.
+    left: frameBounds.left + frameBounds.w / 2, top: frameBounds.top + frameBounds.h / 2, originX: 'center', originY: 'center',
+    fontSize: textContent.size, fill: textContent.color, fontWeight: textContent.bold ? 'bold' : 'normal',
+    fontFamily: 'Instrument Sans, sans-serif',
+    width: 220, editable: true,
+  });
+  applyObjectControls(text);
+  text._initialState = { left: text.left, top: text.top, scaleX: text.scaleX, scaleY: text.scaleY, angle: 0 };
+  canvas.add(text);
+  canvas.setActiveObject(img);
+  canvas.renderAll();
+  updateAngleReadout();
+  zoomToFit();
+}
+
+canvas.on('object:rotating', opt => {
+  if (shiftDown) {
+    opt.target.angle = Math.round(opt.target.angle / ROTATE_SNAP_STEP) * ROTATE_SNAP_STEP;
+  }
+  updateAngleReadout();
+});
+canvas.on('object:modified', updateAngleReadout);
+canvas.on('selection:created', updateAngleReadout);
+canvas.on('selection:updated', updateAngleReadout);
+
+// Reset-just-rotation, same idea as the real app's existing text-layer rotate label
+// (click the degree readout to snap angle back to 0 without touching position/scale).
+function updateAngleReadout() {
+  const el = document.getElementById('angleReadout');
+  const obj = canvas.getActiveObject();
+  if (!el || !obj) return;
+  const deg = Math.round(obj.angle % 360);
+  el.textContent = deg + '°';
+  el.classList.toggle('is-zero', deg === 0);
+}
+document.getElementById('angleReadout')?.addEventListener('click', () => {
+  const obj = canvas.getActiveObject();
+  if (!obj || obj.angle === 0) return;
+  obj.rotate(0);
+  canvas.renderAll();
+  updateAngleReadout();
+});
+
+document.querySelectorAll('[data-ratio]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-ratio]').forEach(b => b.classList.toggle('active', b === btn));
+    currentRatio = btn.dataset.ratio;
+    const bounds = drawFrame(currentRatio);
+    if (photo) {
+      const scale = Math.min(bounds.w / photo.width, bounds.h / photo.height);
+      photo.set({ left: bounds.left + bounds.w / 2, top: bounds.top + bounds.h / 2, scaleX: scale, scaleY: scale });
+    }
+    zoomToFit();
+    canvas.renderAll();
+  });
+});
+
+// ── Alignment guides — Fabric has no built-in object-to-object snapping (confirmed:
+// there's no such feature in core; the community fills the gap with plugins like
+// fabric-guideline-plugin). This is a minimal hand-rolled version of the same idea:
+// on every move, compare the dragged object's edges/center to every other object's
+// edges/center (plus the frame's), snap position when within ALIGN_THRESHOLD px, and
+// draw a guide line on contextTop (Fabric's dedicated overlay layer for exactly this
+// kind of ephemeral, non-object drawing — used internally for the selection marquee).
+const ALIGN_THRESHOLD = 6;
+
+// getBoundingRect() in this Fabric version always returns content-space coordinates —
+// there's no viewport-relative option (confirmed: passing true/false made no
+// difference, and values didn't change across a zoom change either). Anything that
+// needs to draw or position an HTML/overlay element in actual screen pixels has to
+// apply canvas.viewportTransform manually. This is what was silently breaking the
+// floating toolbar (frozen at its zoom=1 position) and would have broken the
+// alignment guide *line* the same way (the snap itself was fine — both sides of that
+// comparison stay in content-space consistently — only drawing the guide onto the
+// screen-space contextTop overlay needed conversion).
+function toScreen(x, y) {
+  return fabric.util.transformPoint({ x, y }, canvas.viewportTransform);
+}
+
+function getAlignTargets(excludeObj) {
+  const vLines = [], hLines = [];
+  const addRect = (r) => {
+    vLines.push(r.left, r.left + r.width / 2, r.left + r.width);
+    hLines.push(r.top, r.top + r.height / 2, r.top + r.height);
+  };
+  addRect({ left: frameBoundsLive.left, top: frameBoundsLive.top, width: frameBoundsLive.w, height: frameBoundsLive.h });
+  canvas.getObjects().forEach(o => {
+    if (o === excludeObj || o === frameRect) return;
+    addRect(o.getBoundingRect());
+  });
+  return { vLines, hLines };
+}
+
+// Batch guide-line redraws and toolbar repositioning to one-per-animation-frame
+// instead of one-per-raw-input-event. A real mouse can fire mousemove faster than
+// the display refreshes; drawing (clearContext + 2 strokes) and repositioning the
+// toolbar (getBoundingRect + DOM style writes) synchronously on every single one of
+// those events is exactly the kind of redundant work that shows up as visible
+// stutter during a drag, even though the underlying position math itself is fine
+// (confirmed separately — text.left moved with zero reversals in both a slow and a
+// rapid synthetic drag). This doesn't touch snapping logic at all, only how often
+// the supplementary visual aids repaint.
+let _guideDrawPending = false, _pendingGuideX = null, _pendingGuideY = null;
+function scheduleGuideDraw(x, y) {
+  _pendingGuideX = x; _pendingGuideY = y;
+  if (_guideDrawPending) return;
+  _guideDrawPending = true;
+  requestAnimationFrame(() => { _guideDrawPending = false; drawGuides(_pendingGuideX, _pendingGuideY); });
+}
+let _toolbarPosPending = false;
+function scheduleToolbarPosition() {
+  if (_toolbarPosPending) return;
+  _toolbarPosPending = true;
+  requestAnimationFrame(() => { _toolbarPosPending = false; positionToolbar(); });
+}
+
+function drawGuides(x, y) {
+  const ctx = canvas.contextTop;
+  canvas.clearContext(ctx);
+  ctx.save();
+  ctx.strokeStyle = '#ff4d6d';
+  ctx.lineWidth = 1;
+  if (x != null) { const sx = toScreen(x, 0).x; ctx.beginPath(); ctx.moveTo(sx + 0.5, 0); ctx.lineTo(sx + 0.5, canvas.height); ctx.stroke(); }
+  if (y != null) { const sy = toScreen(0, y).y; ctx.beginPath(); ctx.moveTo(0, sy + 0.5); ctx.lineTo(canvas.width, sy + 0.5); ctx.stroke(); }
+  ctx.restore();
+}
+
+// Two things were causing the reported jitter, both textbook causes for this exact
+// symptom in hand-rolled smart-guides:
+// 1. Targets were recomputed from scratch (iterating every object + getBoundingRect)
+//    on every single mousemove during a drag, even though other objects don't move
+//    while this one is being dragged — wasted work compounding the jitter.
+// 2. No hysteresis: a single symmetric threshold means that right at the boundary,
+//    sub-pixel mouse noise flips "within range" on and off every other frame, so the
+//    snap correction toggles on/off rapidly — reads as vibration, not a bug in the
+//    snap math itself (the math was always correct), just the lack of a "stay
+//    snapped" buffer once acquired. Standard fix: acquire at ALIGN_THRESHOLD, only
+//    release once past a wider ALIGN_RELEASE — the object won't let go right at the
+//    edge it just snapped to.
+const ALIGN_RELEASE = ALIGN_THRESHOLD * 2;
+let alignTargetsCache = null;
+let snappedX = null, snappedY = null; // currently-locked guide line per axis, or null
+
+canvas.on('mouse:down', opt => {
+  if (ALIGN_ENABLED && opt.target && opt.target !== frameRect) alignTargetsCache = getAlignTargets(opt.target);
+  snappedX = null; snappedY = null;
+});
+
+// Disabled per direct feedback — the snapping was making the drag feel physically
+// unpleasant ("makes me feel sick"), and that's not a tradeoff worth making while
+// it's unresolved. The rAF-batching fix above is still real and stays in regardless,
+// but it's not confirmed to be the whole story, so the safe move is off, not "probably
+// better now." Flip ALIGN_ENABLED back on to resume tuning (e.g. a lower ALIGN_THRESHOLD).
+const ALIGN_ENABLED = false;
+canvas.on('object:moving', opt => {
+  if (!ALIGN_ENABLED) return;
+  const obj = opt.target;
+  const r = obj.getBoundingRect();
+  const { vLines, hLines } = alignTargetsCache || getAlignTargets(obj);
+  const vCandidates = [r.left, r.left + r.width / 2, r.left + r.width];
+  const hCandidates = [r.top, r.top + r.height / 2, r.top + r.height];
+
+  function resolveAxis(candidates, lines, currentlySnapped) {
+    // Already snapped: keep it unless the raw drag has moved clearly past the wider
+    // release threshold — this is what stops the flicker right at the boundary.
+    if (currentlySnapped !== null) {
+      let stillClose = null;
+      candidates.forEach(c => {
+        const d = currentlySnapped - c;
+        if (Math.abs(d) < ALIGN_RELEASE && (stillClose === null || Math.abs(d) < Math.abs(stillClose))) stillClose = d;
+      });
+      if (stillClose !== null) return { dx: stillClose, guide: currentlySnapped };
+    }
+    // Not currently snapped (or just released): normal acquire pass at the tighter threshold.
+    let best = null, guide = null;
+    candidates.forEach(c => {
+      lines.forEach(t => {
+        const d = t - c;
+        if (Math.abs(d) < ALIGN_THRESHOLD && (best === null || Math.abs(d) < Math.abs(best))) { best = d; guide = t; }
+      });
+    });
+    return best === null ? null : { dx: best, guide };
+  }
+
+  const rx = resolveAxis(vCandidates, vLines, snappedX);
+  const ry = resolveAxis(hCandidates, hLines, snappedY);
+  snappedX = rx ? rx.guide : null;
+  snappedY = ry ? ry.guide : null;
+
+  if (rx) obj.left += rx.dx;
+  if (ry) obj.top += ry.dx;
+  obj.setCoords();
+  scheduleGuideDraw(snappedX, snappedY);
+});
+canvas.on('mouse:up', () => {
+  canvas.clearContext(canvas.contextTop);
+  alignTargetsCache = null;
+  snappedX = null; snappedY = null;
+});
+
+// ── Floating toolbar — Canva's pill above the selection. Fabric doesn't build this
+// for you, but it exposes exactly what's needed to build it as a plain HTML overlay:
+// getBoundingRect() gives the selected object's canvas-space box, which maps directly
+// to CSS px inside #fabricStageWrap since the canvas isn't separately CSS-scaled.
+const toolbar = document.createElement('div');
+toolbar.className = 'floating-toolbar';
+toolbar.innerHTML = `
+  <button type="button" title="Lock"><i class="bi bi-unlock"></i></button>
+  <button type="button" title="Duplicate"><i class="bi bi-copy"></i></button>
+  <button type="button" title="Reset"><i class="bi bi-arrow-90deg-left"></i></button>
+  <button type="button" title="Delete"><i class="bi bi-trash"></i></button>`;
+document.getElementById('fabricStageWrap').appendChild(toolbar);
+toolbar.style.display = 'none';
+
+toolbar.querySelector('[title="Delete"]').addEventListener('click', () => {
+  const obj = canvas.getActiveObject();
+  if (obj) { canvas.remove(obj); canvas.discardActiveObject(); canvas.renderAll(); }
+});
+toolbar.querySelector('[title="Duplicate"]').addEventListener('click', async () => {
+  const obj = canvas.getActiveObject();
+  if (!obj) return;
+  const clone = await obj.clone();
+  clone.set({ left: obj.left + 24, top: obj.top + 24 });
+  applyObjectControls(clone); // clone() doesn't carry over the custom mtr control or
+                              // setControlsVisibility state — this is what was missing
+                              // the rotate handle on duplicated layers.
+  clone._initialState = { left: clone.left, top: clone.top, scaleX: clone.scaleX, scaleY: clone.scaleY, angle: clone.angle };
+  canvas.add(clone);
+  canvas.setActiveObject(clone);
+  canvas.renderAll();
+});
+// Lock: freezes move/scale/rotate on the object (controls hidden entirely, not just
+// disabled) and toggles the icon to reflect state — previously wired to nothing.
+function setLocked(obj, locked) {
+  obj.set({
+    lockMovementX: locked, lockMovementY: locked, lockRotation: locked,
+    lockScalingX: locked, lockScalingY: locked,
+    hasControls: !locked,
+  });
+  obj._locked = locked;
+}
+toolbar.querySelector('[title="Lock"]').addEventListener('click', () => {
+  const obj = canvas.getActiveObject();
+  if (!obj) return;
+  setLocked(obj, !obj._locked);
+  syncLockIcon(obj);
+  canvas.renderAll();
+});
+function syncLockIcon(obj) {
+  const i = toolbar.querySelector('[title="Lock"] i');
+  i.className = obj?._locked ? 'bi bi-lock-fill' : 'bi bi-unlock';
+}
+// Resets position/scale/rotation back to this object's initial placement — captured
+// once at creation time (see _initialState below). Distinct from the angle-only
+// reset on the degree readout: this one is the "undo my whole edit on this layer"
+// button, the readout is the narrower "just fix the rotation" one.
+toolbar.querySelector('[title="Reset"]').addEventListener('click', () => {
+  const obj = canvas.getActiveObject();
+  if (!obj || !obj._initialState) return;
+  obj.set(obj._initialState);
+  obj.setCoords();
+  canvas.renderAll();
+  updateAngleReadout();
+  positionToolbar();
+});
+
+function positionToolbar() {
+  const obj = canvas.getActiveObject();
+  if (!obj) { toolbar.style.display = 'none'; return; }
+  const r = obj.getBoundingRect(); // content-space — see toScreen() note above
+  const topLeft = toScreen(r.left, r.top);
+  const screenW = r.width * canvas.viewportTransform[0];
+  toolbar.style.display = 'flex';
+  toolbar.style.left = (topLeft.x + screenW / 2) + 'px';
+  toolbar.style.top = (topLeft.y - 44) + 'px';
+  syncLockIcon(obj);
+}
+canvas.on('selection:created', positionToolbar);
+canvas.on('selection:updated', positionToolbar);
+canvas.on('selection:cleared', () => { toolbar.style.display = 'none'; });
+canvas.on('object:moving', scheduleToolbarPosition);
+canvas.on('object:scaling', scheduleToolbarPosition);
+canvas.on('object:rotating', scheduleToolbarPosition);
+
+loadInitialElements();
+</script>
+</body>
+</html>

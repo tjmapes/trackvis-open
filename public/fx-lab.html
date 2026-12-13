@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, follow">
+<title>TrackVis · FX Lab</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: #0d0d0f; color: #e8e8ea; }
+  header { padding: 14px 20px; border-bottom: 1px solid #23232a; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  header h1 { font-size: 15px; font-weight: 600; margin: 0 12px 0 0; }
+  .ctrl { display: flex; align-items: center; gap: 6px; }
+  .ctrl label { color: #a0a0a8; font-size: 12px; }
+  select, input[type=range], input[type=number] { accent-color: #ff8c1a; }
+  select, input[type=number] { background: #1a1a20; color: #e8e8ea; border: 1px solid #2e2e38; border-radius: 6px; padding: 5px 8px; font: inherit; }
+  input[type=number] { width: 72px; }
+  button { background: #1a1a20; color: #e8e8ea; border: 1px solid #2e2e38; border-radius: 6px; padding: 6px 10px; font: inherit; cursor: pointer; }
+  button:hover { border-color: #ff8c1a; }
+  .val { color: #ff8c1a; font-variant-numeric: tabular-nums; min-width: 34px; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 20px; }
+  .cell { background: #131318; border: 1px solid #23232a; border-radius: 10px; padding: 14px; }
+  .cell h2 { font-size: 13px; font-weight: 600; margin: 0 0 10px; color: #c8c8d0; display: flex; justify-content: space-between; align-items: center; }
+  .stage { position: relative; width: 100%; aspect-ratio: 1 / 1; background: #000 repeating-conic-gradient(#1a1a1f 0% 25%, #131318 0% 50%) 50% / 24px 24px; border-radius: 8px; overflow: hidden; display: grid; place-items: center; }
+  .stage canvas { max-width: 100%; max-height: 100%; display: block; }
+  .drop { position: absolute; inset: 0; display: grid; place-items: center; color: #6a6a72; font-size: 13px; text-align: center; padding: 20px; pointer-events: none; }
+  .cell.has-media .drop { display: none; }
+  .cell.drag { border-color: #ff8c1a; }
+  .row { margin-top: 10px; display: flex; gap: 8px; align-items: center; }
+  input[type=file] { display: none; }
+  .hint { color: #6a6a72; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>TrackVis · FX Lab</h1>
+  <div class="ctrl">
+    <label>Effect</label>
+    <select id="effect"></select>
+  </div>
+  <div class="ctrl">
+    <label>Intensity</label>
+    <input type="range" id="intensity" min="0" max="1" step="0.01" value="1">
+    <span class="val" id="intensityVal">1.00</span>
+  </div>
+  <div class="ctrl">
+    <label>Speed</label>
+    <input type="range" id="speed" min="0" max="3" step="0.05" value="1">
+    <span class="val" id="speedVal">1.00</span>
+  </div>
+  <div class="ctrl">
+    <label>Size</label>
+    <input type="range" id="scale" min="0" max="1" step="0.01" value="0.5">
+    <span class="val" id="scaleVal">0.50</span>
+  </div>
+  <div class="ctrl">
+    <label>Seed</label>
+    <input type="number" id="seed" min="0" max="1000" step="1" value="0">
+    <button id="reroll" title="Randomize seed">🎲</button>
+  </div>
+  <div class="ctrl">
+    <label><input type="checkbox" id="bypass"> Show original</label>
+  </div>
+  <span class="hint" id="glhint"></span>
+</header>
+
+<main>
+  <div class="cell" id="imgCell">
+    <h2>Image <button id="imgPick">Load image…</button></h2>
+    <div class="stage" id="imgStage">
+      <canvas id="imgOut"></canvas>
+      <div class="drop">Drop an image here or click “Load image…”</div>
+    </div>
+    <input type="file" id="imgFile" accept="image/*">
+  </div>
+
+  <div class="cell" id="vidCell">
+    <h2>Video <button id="vidPick">Load video…</button></h2>
+    <div class="stage" id="vidStage">
+      <canvas id="vidOut"></canvas>
+      <div class="drop">Drop a video here or click “Load video…”</div>
+    </div>
+    <input type="file" id="vidFile" accept="video/*">
+  </div>
+</main>
+
+<script src="/gl-fx.js"></script>
+<script>
+(function () {
+  const GL = window.TrackVisGL;
+  const glhint = document.getElementById('glhint');
+  if (!GL || !GL.isSupported()) {
+    glhint.textContent = '⚠ WebGL2 not supported in this browser';
+  } else {
+    glhint.textContent = 'engine: ' + GL.EFFECT_NAMES.length + ' effect(s)';
+  }
+
+  // Populate effect dropdown from the engine so new shaders appear automatically.
+  const effectSel = document.getElementById('effect');
+  (GL?.EFFECT_NAMES || ['glitch']).forEach((n) => {
+    const o = document.createElement('option'); o.value = n; o.textContent = n; effectSel.appendChild(o);
+  });
+
+  const params = { effect: effectSel.value, intensity: 1, speed: 1, scale: 0.5, seed: 0, bypass: false };
+  const bind = (id, key, fmt) => {
+    const el = document.getElementById(id);
+    const val = document.getElementById(id + 'Val');
+    const upd = () => { params[key] = parseFloat(el.value); if (val) val.textContent = fmt ? fmt(params[key]) : el.value; };
+    el.addEventListener('input', upd); upd();
+  };
+  bind('intensity', 'intensity', (v) => v.toFixed(2));
+  bind('speed', 'speed', (v) => v.toFixed(2));
+  bind('scale', 'scale', (v) => v.toFixed(2));
+  document.getElementById('seed').addEventListener('input', (e) => { params.seed = parseFloat(e.target.value) || 0; });
+  document.getElementById('reroll').addEventListener('click', () => {
+    params.seed = Math.floor(Math.random() * 1000);
+    document.getElementById('seed').value = params.seed;
+  });
+  effectSel.addEventListener('change', () => { params.effect = effectSel.value; });
+  document.getElementById('bypass').addEventListener('change', (e) => { params.bypass = e.target.checked; });
+
+  // ── Sources ──
+  const MAX = 720; // cap source dim for perf
+  function fitSize(w, h) {
+    const s = Math.min(1, MAX / Math.max(w, h));
+    return { w: Math.max(1, Math.round(w * s)), h: Math.max(1, Math.round(h * s)) };
+  }
+
+  // Image cell
+  const imgSrc = document.createElement('canvas');
+  const imgSrcCtx = imgSrc.getContext('2d');
+  const imgOut = document.getElementById('imgOut');
+  const imgOutCtx = imgOut.getContext('2d');
+  let imgReady = false;
+  function loadImage(file) {
+    const img = new Image();
+    img.onload = () => {
+      const { w, h } = fitSize(img.naturalWidth, img.naturalHeight);
+      imgSrc.width = imgOut.width = w; imgSrc.height = imgOut.height = h;
+      imgSrcCtx.clearRect(0, 0, w, h);
+      imgSrcCtx.drawImage(img, 0, 0, w, h);
+      imgReady = true;
+      document.getElementById('imgCell').classList.add('has-media');
+    };
+    img.src = URL.createObjectURL(file);
+  }
+
+  // Video cell
+  const video = document.createElement('video');
+  video.muted = true; video.loop = true; video.playsInline = true;
+  const vidSrc = document.createElement('canvas');
+  const vidSrcCtx = vidSrc.getContext('2d');
+  const vidOut = document.getElementById('vidOut');
+  const vidOutCtx = vidOut.getContext('2d');
+  let vidReady = false;
+  function loadVideo(file) {
+    video.src = URL.createObjectURL(file);
+    video.onloadeddata = () => {
+      const { w, h } = fitSize(video.videoWidth, video.videoHeight);
+      vidSrc.width = vidOut.width = w; vidSrc.height = vidOut.height = h;
+      vidReady = true;
+      document.getElementById('vidCell').classList.add('has-media');
+      video.play().catch(() => {});
+    };
+  }
+
+  // File pickers + drag/drop
+  const wire = (pickBtn, fileInput, cellId, onFile, accept) => {
+    document.getElementById(pickBtn).addEventListener('click', () => document.getElementById(fileInput).click());
+    document.getElementById(fileInput).addEventListener('change', (e) => { if (e.target.files[0]) onFile(e.target.files[0]); });
+    const cell = document.getElementById(cellId);
+    cell.addEventListener('dragover', (e) => { e.preventDefault(); cell.classList.add('drag'); });
+    cell.addEventListener('dragleave', () => cell.classList.remove('drag'));
+    cell.addEventListener('drop', (e) => {
+      e.preventDefault(); cell.classList.remove('drag');
+      const f = e.dataTransfer.files[0];
+      if (f && f.type.startsWith(accept)) onFile(f);
+    });
+  };
+  wire('imgPick', 'imgFile', 'imgCell', loadImage, 'image');
+  wire('vidPick', 'vidFile', 'vidCell', loadVideo, 'video');
+
+  // ── Render loop ──
+  function render() {
+    const t = (performance.now() / 1000) * params.speed + params.seed;
+    if (imgReady) {
+      if (params.bypass || !GL) imgOutCtx.drawImage(imgSrc, 0, 0);
+      else {
+        const out = GL.apply(imgSrc, params.effect, { time: t, intensity: params.intensity, scale: params.scale });
+        imgOutCtx.clearRect(0, 0, imgOut.width, imgOut.height);
+        imgOutCtx.drawImage(out || imgSrc, 0, 0, imgOut.width, imgOut.height);
+      }
+    }
+    if (vidReady && video.readyState >= 2) {
+      vidSrcCtx.drawImage(video, 0, 0, vidSrc.width, vidSrc.height);
+      if (params.bypass || !GL) vidOutCtx.drawImage(vidSrc, 0, 0);
+      else {
+        const out = GL.apply(vidSrc, params.effect, { time: t, intensity: params.intensity, scale: params.scale });
+        vidOutCtx.clearRect(0, 0, vidOut.width, vidOut.height);
+        vidOutCtx.drawImage(out || vidSrc, 0, 0, vidOut.width, vidOut.height);
+      }
+    }
+    requestAnimationFrame(render);
+  }
+  render();
+})();
+</script>
+</body>
+</html>

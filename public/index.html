@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex, follow">
+<title>TrackVis — Audio Visual Studio</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>%F0%9F%8E%B9</text></svg>">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<link rel="stylesheet" href="/styles.css">
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.3/Sortable.min.js"></script>
+<script>
+(function () {
+  // Clear any previously saved dark mode — app only supports light mode
+  try { localStorage.removeItem('trackvis-theme'); localStorage.removeItem('songvis-theme'); } catch (_) {}
+  document.documentElement.setAttribute('data-bs-theme', 'light');
+  if (new URLSearchParams(window.location.search).get('embed') === '1') {
+    document.documentElement.classList.add('embed-mode');
+  }
+  document.documentElement.classList.add('stage-booting');
+})();
+</script>
+<script type="module" src="/template-loader.js"></script>
+</head>
+<body class="auth-pending">
+
+<div class="mobile-gate" id="mobileGate" hidden>
+  <div class="mobile-gate-card">
+    <p class="mobile-gate-title">Not quite ready for mobile</p>
+    <p class="mobile-gate-body">TrackVis works best on a desktop browser right now — the mobile experience is still rough around the edges. We're actively working on it.</p>
+    <p class="mobile-gate-body">Want to finish this on a computer instead? Send yourself this link:</p>
+    <button type="button" class="mobile-gate-send" id="mobileGateSendLink" hidden>Text me this link</button>
+    <a class="mobile-gate-email-link" id="mobileGateEmailLink" href="#">Email me this link</a>
+    <button type="button" class="mobile-gate-dismiss" id="mobileGateDismiss">Continue anyway</button>
+  </div>
+</div>
+<script>
+(function () {
+  // Shared breakpoint for "this is a mobile device we don't consider ready
+  // yet" — intentionally matches mobile-editor.js's own 920px self-check
+  // (desktop-editor.js separately checks 640px internally; that mismatch
+  // is a known gap, not something this gate tries to resolve).
+  var MOBILE_GATE_BREAKPOINT = 920;
+  var isEmbed = new URLSearchParams(window.location.search).get('embed') === '1';
+  var dismissedThisSession = sessionStorage.getItem('tv-mobile-gate-dismissed') === '1';
+
+  if (!isEmbed && !dismissedThisSession && window.innerWidth <= MOBILE_GATE_BREAKPOINT) {
+    document.addEventListener('DOMContentLoaded', function () {
+      var gate = document.getElementById('mobileGate');
+      var dismissBtn = document.getElementById('mobileGateDismiss');
+      var sendLinkBtn = document.getElementById('mobileGateSendLink');
+      var emailLink = document.getElementById('mobileGateEmailLink');
+      if (!gate || !dismissBtn) return;
+      gate.hidden = false;
+      dismissBtn.addEventListener('click', function () {
+        gate.hidden = true;
+        sessionStorage.setItem('tv-mobile-gate-dismissed', '1');
+      });
+
+      var url = window.location.href;
+      var body = 'Finish this on a computer: ' + url;
+      var ua = navigator.userAgent;
+      // A narrow desktop browser window (resized, or DevTools device toolbar) also
+      // trips the <=920px check below — but there's no phone/SMS app tied to that
+      // browser, so only offer "text me" on an actual mobile device, detected by UA
+      // rather than viewport width.
+      var isRealMobileDevice = /Android|iPhone|iPad|iPod|Mobi/i.test(ua);
+      var isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
+      // iOS's SMS URI historically needs "&body=" (no query "?"); most current
+      // Android browsers expect "?body=". No reliable feature-detect exists for
+      // this — a light UA check is the standard workaround.
+      var smsSeparator = isIOS ? '&' : '?';
+      if (sendLinkBtn && isRealMobileDevice) {
+        sendLinkBtn.hidden = false;
+        sendLinkBtn.addEventListener('click', function () {
+          window.location.href = 'sms:' + smsSeparator + 'body=' + encodeURIComponent(body);
+        });
+      }
+      if (emailLink) {
+        emailLink.href = 'mailto:?subject=' + encodeURIComponent('Your TrackVis link') + '&body=' + encodeURIComponent(body);
+        // Secondary styling (underlined text link) only makes sense once the SMS
+        // button is showing above it as the primary action — otherwise email IS
+        // the primary action and should look like one.
+        if (isRealMobileDevice) emailLink.classList.add('mobile-gate-email-link--secondary');
+        else emailLink.classList.add('mobile-gate-email-link--primary');
+      }
+    });
+  }
+})();
+</script>
+
+<div class="busy-banner" id="busyBanner" role="status" hidden>
+  <span class="busy-dot" aria-hidden="true"></span>
+  <span class="busy-banner-text">High demand right now — exports may take a little longer.</span>
+</div>
+
+<div class="app">
+  <!-- Rendered by header.js — see that file before editing. -->
+  <header id="appHeader" data-header="editor"></header>
+  <script type="module" src="/header.js"></script>
+
+  <div class="main">
+    <div class="preview-col">
+      <!-- The docked toolbar row is GONE, and with it the ~48px it cost the
+           artboard. Its three occupants each went somewhere better: the verb
+           bar now floats against the selection, undo/redo/New scene moved to
+           the header, and the track chip moved down to the transport.
+
+           What is left is a host, not a bar: these three nodes are still
+           referenced by mobile/compat code paths (placeStatusElements moves
+           the quota badge in here on narrow viewports) and by the export-time
+           lock, so they keep their ids and their hidden-by-default state.
+           It is display:none on desktop and holds nothing visible. -->
+      <div class="preview-compat-host" id="previewCompatHost">
+        <div class="preview-format-host" id="previewFormatHost" style="display:none"></div>
+        <span class="quota-badge" id="quotaBadge" hidden></span>
+        <div class="toolbar-actions" id="toolbarActions" style="display:none">
+          <button type="button" class="tb-btn tv-btn-ghost" id="toolbarPreview" data-preview-btn title="Preview" aria-label="Preview" disabled>
+            <i data-lucide="play" aria-hidden="true"></i>
+            <span>Preview</span>
+          </button>
+          <button type="button" class="tb-btn tv-btn-ink" id="toolbarExport" title="Download" aria-label="Download" disabled>
+            <i data-lucide="download" aria-hidden="true"></i>
+            <span>Download</span>
+          </button>
+        </div>
+      </div>
+      <div class="mobile-status" id="mobileStatus" role="status" aria-live="polite"></div>
+      <div class="zoom-hud" id="zoomHud">
+        <button type="button" id="zoomOutBtn" title="Zoom out" aria-label="Zoom out">&minus;</button>
+        <span class="zoom-level" id="zoomLevel" title="Click to fit to window" role="button" tabindex="0">Fit</span>
+        <button type="button" id="zoomInBtn" title="Zoom in" aria-label="Zoom in">+</button>
+      </div>
+      <div class="preview-stage" id="previewStage">
+        <div class="stage-wrap r-story" id="stageWrap">
+          <canvas id="stage"></canvas>
+          <canvas id="fabricOverlayCanvas"></canvas>
+          <div class="safe-zone-overlay" id="safeZoneOverlay" hidden>
+            <div class="sz-band sz-band-top"><span class="sz-label">UNSAFE</span></div>
+            <div class="sz-band sz-band-bottom"><span class="sz-label">UNSAFE</span></div>
+          </div>
+          <div class="mobile-canvas-upload" id="mobileCanvasUpload">
+            <button type="button" class="mcu-btn" id="mobileAddImage">
+              <i data-lucide="image" aria-hidden="true"></i>
+              <span>Add image</span>
+            </button>
+            <button type="button" class="mcu-btn" id="mobileAddTrack">
+              <i data-lucide="music" aria-hidden="true"></i>
+              <span>Add track</span>
+            </button>
+          </div>
+          <div class="rec-badge" id="recBadge">
+            <div class="rec-dot"></div>
+            <span id="recLabel">10s</span>
+          </div>
+          <div class="gen-overlay" id="genOverlay">
+            <div class="gen-spinner"></div>
+            <div class="gen-status" id="genStatus"></div>
+            <div class="gen-substatus" id="genSubstatus"></div>
+            <button type="button" class="gen-cancel" id="genCancelBtn">Cancel</button>
+          </div>
+          <!-- Lives INSIDE #stageWrap so it can be positioned against the
+               artboard's own top-left, which is the coordinate space
+               fabric-overlay's toScreen() produces. It floats in the margin
+               band above the artboard rather than over it — see the
+               .ctx-toolbar rule and floating-toolbar-math.js. Built by
+               ctx-toolbar.js exactly as before; only where it sits changed. -->
+          <div class="ctx-toolbar btn-toolbar" id="ctxToolbar" role="toolbar" aria-label="Selected layer" hidden></div>
+        </div>
+      </div>
+      <!-- The scene's clock, always visible. Time is the one thing every
+           scene has, and it used to live two clicks away inside a nav panel —
+           which is why "where do I trim this?" was a fair question. The empty
+           state IS the upload zone, so step 1 of the existing two-step empty
+           state finally has somewhere obvious to happen. -->
+      <div class="audio-transport" id="audioTransport">
+        <!-- Drags the lane taller/shorter. Only shown while the lane is
+             open — the plain waveform strip is a fixed, small height with
+             nothing worth resizing. audio-transport.js sizes
+             #timingLaneWrap via --tv-lane-h, which this handle drags. -->
+        <div class="audio-transport-resize-handle" id="audioTransportResizeHandle" hidden></div>
+        <!-- Its own dropdown container. The menu cannot hang off the source
+             chip, because that chip is hidden precisely when the empty state
+             is showing — Bootstrap will not open a dropdown on a hidden
+             toggle, so the button did nothing at all. -->
+        <div class="audio-transport-empty dropdown dropup" id="audioTransportEmpty">
+          <!-- Glows for the same reason the header's "Getting started" does: this
+               is the next thing to do and it sits at the bottom of the screen
+               where nobody looks. No JS to turn it off — audio-transport.js
+               already sets `empty.hidden = hasAudio`, so the whole container is
+               swapped for the loaded transport the moment a track lands, and it
+               comes back if the track is cleared. -->
+          <button type="button" class="audio-transport-add tv-glow-cta" id="audioTransportAdd">
+            <i data-lucide="music" aria-hidden="true"></i>
+            <span>Add a track</span>
+          </button>
+          <span class="audio-transport-hint" id="audioTransportHint" hidden></span>
+          <!-- Opens upward like its loaded-state sibling. It carried --down
+               despite already living at the bottom of the viewport, which
+               sent it off the bottom edge — a latent bug, fixed here rather
+               than left for later since it is the same control in the same
+               strip. -->
+          <ul class="dropdown-menu audio-source-menu" id="audioSourceMenuEmpty"></ul>
+        </div>
+        <div class="audio-transport-loaded" id="audioTransportLoaded" hidden>
+          <!-- The track chip, moved down from the retired toolbar row to sit
+               with the transport it describes. This also fills a real gap:
+               once a track was loaded the transport showed a waveform and a
+               play button but never NAMED the track, so the only way to see
+               or change it was the chip up in the canvas chrome.
+
+               It leads the strip, before Play: the name says WHAT you are
+               about to hear, and Play acts on it, so reading order matches
+               the sentence.
+
+               Opens UPWARD via Bootstrap's own `dropup`, not by the custom
+               `bottom` in .audio-source-menu — Bootstrap's
+               `.dropdown-menu[data-bs-popper]` sets `top: 100%` and
+               outspecifies it, so the menu rendered off the bottom of the
+               viewport. Measured: it ran to y=1088 in a 912px window. -->
+          <!-- One row: source, Play, the timing toggle, then the time
+               readout pushed to the far end. Everything that isn't the
+               waveform/lane itself lives here, in a fixed-height row, so the
+               strip below is free to be exactly as wide as the transport and
+               to grow tall without dragging any of these controls along with
+               it — they used to be siblings of the lane INSIDE that same
+               row, so opening the tall lane vertically centered them with
+               dead space above and below, reported live as "dead space." -->
+          <div class="audio-transport-controls">
+            <div class="dropdown dropup" id="audioSourceHost">
+              <button type="button" class="audio-transport-source" id="audioTransportSource" data-bs-toggle="dropdown" aria-expanded="false" hidden>
+                <i data-lucide="music" aria-hidden="true"></i>
+                <span id="audioTransportName" data-private>Track</span>
+                <i data-lucide="chevron-down" aria-hidden="true"></i>
+              </button>
+              <ul class="dropdown-menu audio-source-menu" id="audioSourceMenu"></ul>
+            </div>
+            <button type="button" class="audio-transport-play" id="audioTransportPlay" aria-label="Play" data-tv-icon="play">
+              <i data-lucide="play" aria-hidden="true"></i>
+            </button>
+            <!-- Toggles the animation timing lane in place of the plain
+                 waveform below. Lives on the transport itself, not the left
+                 rail: every rail icon controls the left drawer, and this is
+                 a transport-view switch, not drawer content. Persistent
+                 until clicked again — no other action closes it, since the
+                 workflow this exists for (drag text on canvas, tune its
+                 timing, repeat) would be fought by an auto-closing panel. -->
+            <button type="button" class="audio-transport-timing" id="audioTransportTiming" aria-label="Animation timing" aria-pressed="false" title="Animation timing">
+              <i data-lucide="timer" aria-hidden="true"></i>
+            </button>
+            <!-- The one place for lane micro-copy — filled/hollow node
+                 meaning, the double-click-to-remove gesture, fine-drag,
+                 whatever gets added later. Only shown while the lane itself
+                 is open (hidden via .is-lane-open below): none of it means
+                 anything against the plain waveform. -->
+            <span class="audio-transport-lane-hint text-muted small" id="audioTransportLaneHint">
+              Filled = enters · hollow = exits · <kbd>dbl-click</kbd> an exit to remove · <kbd>shift</kbd>-drag for finer control
+            </span>
+            <div class="audio-transport-labels text-muted small">
+              <span id="clipStartLabel">0:00</span> → <span id="clipEndLabel">0:10</span>
+              <span id="clipLenLabel">(10s)</span>
+              <!-- The length slider stays with the window it defines rather
+                   than in a panel elsewhere: clipDuration is not just export
+                   length, it is the period of every loop animation. -->
+              <input type="range" class="form-range audio-transport-len" id="clipDurationSlider" min="5" max="20" step="1" value="10" hidden>
+              <span class="slider-value" id="clipDurationLabel" hidden>10s</span>
+            </div>
+          </div>
+          <div class="audio-transport-main" id="audioTransportMain">
+            <div class="clip-section" id="clipSection">
+              <div class="timeline-wrap" id="timelineWrap" style="cursor:pointer">
+                <canvas id="timeline" height="36"></canvas>
+                <!-- Edge handles resize the window; dragging between them
+                     moves it. Positioned over the canvas rather than drawn
+                     into it so they can carry their own cursor and hit area. -->
+                <div class="clip-handle clip-handle--in" id="clipHandleIn" hidden></div>
+                <div class="clip-handle clip-handle--out" id="clipHandleOut" hidden></div>
+                <div class="clip-playhead" id="clipPlayhead" hidden></div>
+              </div>
+              <!-- Swapped in over the waveform above when the timing toggle is
+                   active. Zoomed to exactly the clip window (clipStart ..
+                   clipStart+clipDuration), not the whole song, since that's the
+                   only span a scene ever animates in. -->
+              <div class="timing-lane-wrap" id="timingLaneWrap" hidden>
+                <canvas id="timingLaneCanvas"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls-col">
+
+      <!-- Mobile bottom-sheet header (grabber + title + done) -->
+      <div class="sheet-handle" id="sheetHandle">
+        <div class="sheet-grabber" aria-hidden="true"></div>
+        <span class="sheet-title" id="sheetTitle">Edit</span>
+        <button type="button" class="sheet-close" id="sheetClose">Done</button>
+      </div>
+
+      <div class="editor-shell">
+        <!-- Rail: scene-level verbs. Always visible, 56px, never overlays. -->
+        <nav class="editor-rail tv-panel" id="editorRail" aria-label="Editor sections">
+          <!-- Deliberately NOT data-bs-toggle: the rail button has three
+               outcomes (open, close, switch pane), and Bootstrap's data-api
+               only knows how to toggle. Having both meant two controllers per
+               click, and the toggle ran last — so asking for Layers while the
+               settings pane was open CLOSED the drawer. ctx-toolbar.js drives
+               the Collapse instance directly instead. -->
+          <!-- Templates leads the rail: the biggest, whole-scene pick, and
+               what a blank canvas most wants first. -->
+          <button type="button" class="rail-btn" id="railTemplates"
+                  aria-expanded="false" aria-controls="editorDrawer">
+            <i data-lucide="layout-template" aria-hidden="true"></i>Templates
+          </button>
+          <!-- The old single "Assets" catch-all (Upload/Photos/Elements/Icons
+               as four tabs sharing one 340px strip) split into three rail
+               destinations — the rail already tolerates an arbitrary item
+               count (vertical, overflow-y:auto) where the tab strip did not.
+               See ROADMAP.md "Rail reorg". -->
+          <button type="button" class="rail-btn" id="railMedia"
+                  aria-expanded="false" aria-controls="editorDrawer">
+            <i data-lucide="image" aria-hidden="true"></i>Media
+          </button>
+          <button type="button" class="rail-btn" id="railShapes"
+                  aria-expanded="false" aria-controls="editorDrawer">
+            <i data-lucide="shapes" aria-hidden="true"></i>Shapes
+          </button>
+          <button type="button" class="rail-btn" id="railElements"
+                  aria-expanded="false" aria-controls="editorDrawer">
+            <i data-lucide="sparkles" aria-hidden="true"></i>Elements
+          </button>
+          <button type="button" class="rail-btn" id="railIcons"
+                  aria-expanded="false" aria-controls="editorDrawer">
+            <i data-lucide="badge-check" aria-hidden="true"></i>Icons
+          </button>
+          <!-- Text lives in the rail for the same reason Templates does: the
+               rail is where you find and add. Adding text used to require
+               knowing about Layers > Add, which nobody discovers. -->
+          <button type="button" class="rail-btn" id="railText"
+                  aria-expanded="false" aria-controls="editorDrawer">
+            <i data-lucide="type" aria-hidden="true"></i>Text
+          </button>
+          <!-- Same shape as Text: a library of previewed looks to PICK, not
+               a bare <select> of names. Sits next to Text because both are
+               "find and add a look" panels, ahead of Templates' bigger,
+               whole-scene picks. -->
+          <button type="button" class="rail-btn" id="railWaveform"
+                  aria-expanded="false" aria-controls="editorDrawer">
+            <i data-lucide="audio-lines" aria-hidden="true"></i>Waveform
+          </button>
+          <button type="button" class="rail-btn" id="railLayers"
+                  aria-expanded="false" aria-controls="editorDrawer">
+            <i data-lucide="layers" aria-hidden="true"></i>Layers
+          </button>
+          <button type="button" class="rail-btn" id="railScene"
+                  aria-expanded="false" aria-controls="editorDrawer">
+            <i data-lucide="sliders-horizontal" aria-hidden="true"></i>Scene
+          </button>
+          <!-- No longer pinned to the rail's bottom (was margin-top:auto on
+               .rail-foot) — that put it in the same bottom corner as
+               PostHog Support's floating widget, and the two collided.
+               A plain rail item under Scene, same as any other entry, with
+               a rule to mark it as the "occasional" one rather than
+               something you build with. An <a href="mailto:"> rather than a
+               button because it is still just a mail link. -->
+          <hr class="rail-divider">
+          <a class="rail-btn" id="railFeedback" href="/feedback" target="_blank" rel="noopener">
+            <i data-lucide="message-circle-heart" aria-hidden="true"></i>Feedback
+          </a>
+        </nav>
+
+        <!-- Drawer: takes a grid column when open, gives it back when shut.
+             .collapse-horizontal is Bootstrap's own width animation, which is
+             exactly a pushing drawer — no custom panel engine, no overlay. -->
+        <div class="editor-drawer collapse collapse-horizontal" id="editorDrawer" data-pane="layers">
+          <div class="drawer-pane tv-panel">
+            <!-- One header for whatever pane is showing. Polotno labels its
+                 panel and gives it an explicit close; without that the only
+                 way out is to remember which rail button is lit. -->
+            <div class="drawer-head">
+              <span class="drawer-title" id="drawerTitle">Layers</span>
+              <button type="button" class="drawer-close" id="drawerClose" aria-label="Close panel">
+                <i data-lucide="x" aria-hidden="true"></i>
+              </button>
+            </div>
+            <!-- Layers: a drawer pane on the LEFT, like every other panel.
+                 Pinning it on the right made it permanent furniture and ate the
+                 width the drawer was supposed to give back. -->
+            <!-- Assets: one door for every content source, always visible.
+                 The bodies below are MOVED here from the picker modals on
+                 first use — see mountPexelsInline and friends. -->
+            <!-- Templates. Browsing lives in the rail because the rail is
+                 where you FIND and ADD things; picking a template used to be a
+                 full page navigation to templates.html, which is the one
+                 find-and-add surface that threw you out of the editor. -->
+            <!-- Text library. Cards are built on first open by
+                 text-library-panel.js; the markup is static so it builds once. -->
+            <div class="drawer-section pt-2" data-section="text" aria-label="Text">
+              <div id="textLibraryBody"></div>
+            </div>
+            <div class="drawer-section pt-2" data-section="waveform" aria-label="Waveform">
+              <div id="waveformLibraryBody"></div>
+            </div>
+            <div class="drawer-section pt-2" data-section="templates" aria-label="Templates">
+              <div class="tv-segment templates-tabs" role="group" aria-label="Template source">
+                <button type="button" class="seg-btn active" data-templates-tab="library">Library</button>
+                <button type="button" class="seg-btn" data-templates-tab="mine">My Templates</button>
+              </div>
+              <input type="search" class="form-control form-control-sm templates-search"
+                     id="templatesSearch" placeholder="Search templates" aria-label="Search templates">
+              <!-- Default ON, Polotno's answer to size mismatch: applying a
+                   template of a different ratio is opt-in rather than a silent
+                   scene rewrite. The count beside it says what it is hiding —
+                   every template shipped today is `story`, so on a 1:1 scene
+                   this filter empties the panel, and a filter with no visible
+                   cost reads as a broken panel. -->
+              <label class="templates-samesize" for="templatesSameSize">
+                <input type="checkbox" class="form-check-input" id="templatesSameSize" checked>
+                <span>Show templates with same aspect ratio</span>
+                <span class="templates-hidden-count" id="templatesHiddenCount" hidden></span>
+              </label>
+              <!-- Shown only when a restore point exists. It is the only way
+                   back after a reload — the undo stack is in-memory, while a
+                   template apply persists immediately. -->
+              <div class="templates-restore" id="templatesRestore" hidden>
+                <span class="templates-restore-label" id="templatesRestoreLabel"></span>
+                <button type="button" class="btn btn-sm tv-btn-ghost" id="templatesRestoreBtn">Restore</button>
+              </div>
+              <div class="templates-body">
+                <div class="templates-host" data-templates-host="library">
+                  <div class="templates-grid" id="templatesLibraryGrid"></div>
+                </div>
+                <div class="templates-host" data-templates-host="mine" hidden>
+                  <!-- Save lives at the top of My Templates as well as in the
+                       header menu, so it is never two clicks deep. -->
+                  <button type="button" class="btn tv-btn-ghost w-100 templates-save" id="templatesSaveBtn">
+                    <i data-lucide="plus" aria-hidden="true"></i>
+                    <span>Save current as template</span>
+                  </button>
+                  <div class="templates-grid" id="templatesMineGrid"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Current media, shown only when replacing: what you have above
+                 what you could pick. The card is borrowed from the layer, like
+                 the mask grid. Lives here — a sibling of every content
+                 section, not inside any one of them — because Replace can be
+                 opened from any of the three (Media/Elements/Icons all
+                 create/replace a photo-type layer), same reasoning as
+                 #drawerTitle/#drawerClose living above all sections instead
+                 of being duplicated into each. -->
+            <div class="assets-current" id="assetsCurrentHost" hidden></div>
+
+            <div class="drawer-section pt-2" data-section="media" aria-label="Media">
+              <div class="assets-body">
+                <button type="button" class="btn tv-btn-ghost w-100 assets-upload" id="assetsUploadBtn">
+                  <i data-lucide="upload" aria-hidden="true"></i>
+                  <span>Upload image or video</span>
+                </button>
+                <p class="text-muted small mt-2 mb-0 text-center">JPG · PNG · MP4 · MOV</p>
+                <div class="picker-host mt-3" data-picker-host="media"></div>
+              </div>
+            </div>
+            <div class="drawer-section pt-2" data-section="shapes" aria-label="Shapes">
+              <div class="assets-body">
+                <div class="picker-host mask-card-grid" data-picker-host="shapes"></div>
+              </div>
+            </div>
+            <div class="drawer-section pt-2" data-section="elements" aria-label="Elements">
+              <div class="assets-body">
+                <div class="picker-host" data-picker-host="elements"></div>
+              </div>
+            </div>
+            <div class="drawer-section pt-2" data-section="icons" aria-label="Icons">
+              <div class="assets-body">
+                <div class="picker-host" data-picker-host="icons"></div>
+              </div>
+            </div>
+            <div class="drawer-section drawer-scroll" data-section="mask" aria-label="Shape">
+              <div id="drawerMaskHost" class="p-3"></div>
+            </div>
+            <aside class="drawer-section editor-layers-pane" data-section="layers" aria-label="Layers">
+          <div class="d-flex align-items-center justify-content-between mb-1 mt-1 px-3">
+            <div class="d-flex align-items-center gap-2">
+              <i data-lucide="layers" class="text-secondary" aria-hidden="true"></i>
+              <span class="tv-section-label">Layers</span>
+            </div>
+            <button type="button" class="btn btn-sm tv-btn-ink" id="addLayerDropdownBtn" title="Add layer" aria-label="Add layer" style="width:2rem;height:2rem;padding:0;display:flex;align-items:center;justify-content:center;border-radius:var(--tv-radius)">
+              <i data-lucide="plus" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="editor-layer-list" id="editorLayerList">
+            <div id="editorNavLayers"></div>
+          </div>
+            </aside>
+        <nav class="editor-nav-pane drawer-section" data-section="scene" id="editorNav" aria-label="Editor sections">
+          <div class="p-3" id="editorNavFormatHost">
+            <div id="formatControls">
+              <div class="tv-section-label mb-2">Format</div>
+              <div class="tv-segment w-100" role="group" aria-label="Aspect ratio">
+                <button type="button" class="seg-btn" data-ratio="square" data-bs-toggle="tooltip" data-bs-placement="top" title="1:1 — Instagram feed. Positions are saved per ratio.">1:1</button>
+                <button type="button" class="seg-btn" data-ratio="portrait" data-bs-toggle="tooltip" data-bs-placement="top" title="4:5 — Meta ad standard. Positions are saved per ratio.">4:5</button>
+                <button type="button" class="seg-btn active" data-ratio="story" data-bs-toggle="tooltip" data-bs-placement="top" title="9:16 — Stories &amp; Reels. Positions are saved per ratio.">9:16</button>
+              </div>
+              <div class="d-flex align-items-center justify-content-between mt-3">
+                <label class="d-flex align-items-center gap-2 mb-0" for="safeZoneToggle" style="cursor:pointer;font-size:.875rem;font-weight:500">
+                  <i data-lucide="scan" style="color:var(--muted)" aria-hidden="true"></i>Ad safe zone
+                </label>
+                <div class="form-check form-switch mb-0">
+                  <input class="form-check-input" type="checkbox" id="safeZoneToggle" role="switch" data-bs-toggle="tooltip" data-bs-placement="left" title="Highlights areas that may be cropped or covered by UI on Instagram and Facebook ads.">
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="editor-tab-list px-2 pb-2" id="editorTabList">
+            <button type="button" class="tv-row" data-tab="scene">
+              <span class="tv-row-ic"><i data-lucide="palette" aria-hidden="true"></i></span>
+              <span class="flex-grow-1">Scene</span>
+              <i data-lucide="chevron-right" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="editor-nav-preview" id="editorNavPreview">
+            <!-- playBtn kept in DOM for JS refs but hidden — preview lives in top nav -->
+            <button class="btn tv-btn-ink w-100 d-flex align-items-center justify-content-center gap-2" id="playBtn" data-tv-icon="play" disabled hidden>
+              <i data-lucide="play" aria-hidden="true"></i>
+              <span class="btn-label">Preview</span>
+            </button>
+            <!-- Get JSON is a debug affordance, not a user feature — kept in
+                 the DOM so main.js's unguarded listener still binds, but out
+                 of the way. The console equivalent is exportTrackVisSettings(). -->
+            <div class="text-center pt-1" hidden>
+              <button type="button" class="btn btn-link btn-sm p-0 text-muted small" id="getJsonBtn" style="font-size:0.75rem">Get JSON</button>
+            </div>
+          </div>
+          <div class="editor-nav-status text-center small" id="editorNavStatus"></div>
+        </nav>
+        <div class="editor-settings-pane drawer-section" data-section="settings">
+      <div class="panel">
+
+        <!-- Retired as a nav destination; the transport owns audio now. The
+     markup stays because main.js binds to #audioInput / #audioClearBtn
+     and writes #audioBtn's labels without null guards, and the
+     transport reuses that same file input. -->
+        <div class="control-group" id="songPanel" hidden>
+          <div class="p-3 pb-2">
+            <div class="settings-section-label mb-3">Audio</div>
+            <label class="song-drop-zone" id="audioBtn">
+              <input type="file" id="audioInput" accept=".mp3,.wav,.aac,.m4a,.ogg,.flac,.opus">
+              <div class="song-empty">
+                <i data-lucide="music" class="song-empty-icon" aria-hidden="true"></i>
+                <span class="fw-medium mt-2">Upload your track</span>
+                <span class="text-muted small mt-1">MP3 · WAV · max 10 min</span>
+              </div>
+              <div class="song-loaded">
+                <i data-lucide="music" class="text-muted" aria-hidden="true"></i>
+                <!-- data-private: this becomes the uploaded track's filename,
+                     which is often an unreleased song title. -->
+                <span class="upload-label-text fw-medium" data-private>Track</span>
+                <span class="upload-sub text-muted small" data-private></span>
+              </div>
+              <button type="button" class="upload-clear-btn" id="audioClearBtn" hidden aria-label="Remove track">
+                <i data-lucide="x" aria-hidden="true"></i>
+              </button>
+            </label>
+          </div>
+        </div>
+
+        <div class="control-group p-3" id="scenePanel">
+          <!-- Format lives WITH the scene's other settings. It was a separate
+               step in a separate pane, which is what made reaching the scene
+               a three-click trip. -->
+          <div id="scenePanelFormatHost" class="mb-4"></div>
+          <div class="settings-section-label mb-3">Canvas</div>
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <span class="text-muted small">Background color</span>
+            <button type="button" class="color-picker-btn" data-open-color-picker="bg" title="Background color"></button>
+          </div>
+          <div class="d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-1">
+              <span class="text-muted small">Beat flash</span>
+              <i class="bi bi-info-circle text-muted" style="font-size:.75rem;cursor:help" data-bs-toggle="tooltip" data-bs-placement="right" title="Flashes the canvas white in sync with the beat drop — adds energy to high-energy moments"></i>
+            </div>
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" role="switch" id="sceneBeatFlashCheck">
+            </div>
+          </div>
+          <div class="slider-row mt-2" id="beatFlashIntensityRow" hidden>
+            <span class="text-muted small">Intensity</span>
+            <input type="range" class="form-range" id="beatFlashIntensitySlider" min="0" max="100" step="1" value="50">
+            <span class="slider-value"></span>
+          </div>
+          <div class="settings-section-label mt-4 mb-2">Intro animation timing</div>
+          <div class="d-flex align-items-center gap-2">
+            <input type="range" class="form-range flex-grow-1" id="introDurationSlider" min="0.4" max="2.5" step="0.05" value="2.5">
+            <span class="text-muted small text-nowrap" id="introDurationLabel">2.5s</span>
+            <button type="button" class="btn tv-btn-ghost btn-sm" id="replayIntroBtn" aria-label="Replay intro"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 2v4h4"/><path d="M3 6a5.5 5.5 0 1 1 1.6 3.9"/></svg></button>
+          </div>
+        </div>
+
+        <div class="control-group p-3" id="layoutSection">
+          <button type="button" id="stackTextBtn" style="display:none" aria-hidden="true"></button>
+        </div>
+
+        <div class="control-group p-3" id="textSection">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <div class="settings-section-label">Text</div>
+            <div id="textSectionActions"></div>
+          </div>
+          <!-- Global intro animation — hidden selects kept for JS compat -->
+          <input type="checkbox" id="introCheck" checked style="display:none">
+          <select id="textAnimStyle" style="display:none">
+            <option value="fade">Fade</option>
+            <option value="fade-up">Fade up</option>
+            <option value="fade-down">Fade down</option>
+            <option value="slide-left">Slide left</option>
+            <option value="slide-right">Slide right</option>
+            <option value="zoom">Zoom</option>
+            <option value="rise">Rise</option>
+            <option value="typewriter">Typewriter</option>
+            <option value="bounce">Bounce</option>
+            <option value="burst">Burst</option>
+            <option value="roll">Roll</option>
+            <option value="split">Split</option>
+            <option value="skate">Skate</option>
+            <option value="scramble">Scramble</option>
+          </select>
+          <div class="d-flex flex-column gap-4" id="layerList">
+
+
+          </div>
+        </div>
+
+
+        <div class="control-group p-3" id="photoSection">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <div class="settings-section-label">Photo / Video</div>
+            <div id="photoSectionActions"></div>
+          </div>
+          <div id="photoLayerList" class="d-flex flex-column gap-4"></div>
+        </div>
+
+        <div class="control-group p-3" id="imageSection">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <div class="settings-section-label">Image</div>
+            <div id="imageSectionActions"></div>
+          </div>
+          <div id="imageLayerList" class="d-flex flex-column gap-4"></div>
+        </div>
+
+        <div class="control-group p-3" id="waveSection">
+          <div class="settings-section-label mb-3">Waveform</div>
+          <input type="checkbox" id="waveVisibleCheck" checked style="display:none">
+          <div class="desktop-action-nav" data-editor-nav="wave" aria-label="Waveform controls"></div>
+          <div class="settings-group">
+            <div class="d-flex align-items-center gap-2">
+              <select class="form-select form-select-sm" id="waveStyleSelect" data-editor-panel="wave" data-editor-action="style">
+                <option value="bars">Bars</option>
+                <option value="blocks">Blocks</option>
+                <option value="line">Line</option>
+                <option value="fill">Fill</option>
+                <option value="mirror">Mirror</option>
+                <option value="ridge">Ridge</option>
+                <option value="dots">Dots</option>
+                <option value="pills">Pills</option>
+                <option value="blob">Blob</option>
+                <option value="spectrum">Spectrum</option>
+                <option value="spark">Spark</option>
+                <option value="orb">Orb</option>
+                <option value="steps">Steps</option>
+                <option value="comb">Comb</option>
+                <option value="peakhold">Peak hold</option>
+                <option value="areapeak">Area + peak</option>
+                <option value="comet">Comet</option>
+                <option value="ghost">Ghost trail</option>
+                <option value="halo">Halo</option>
+              </select>
+              <div class="d-flex align-items-center gap-2 flex-shrink-0" data-editor-panel="wave" data-editor-action="color">
+                <button type="button" class="color-picker-btn" data-open-color-picker="wave" title="Pick color"></button>
+              </div>
+            </div>
+          </div>
+          <div class="settings-group">
+            <div class="settings-section-label">Size &amp; opacity</div>
+            <div class="slider-row" data-editor-panel="wave" data-editor-action="size">
+              <span class="text-muted small">Width</span>
+              <input type="range" class="form-range" id="sizeSlider" min="0.2" max="1.0" step="0.01" value="0.65">
+              <span class="slider-value"></span>
+            </div>
+            <div class="slider-row" data-editor-panel="wave" data-editor-action="size">
+              <span class="text-muted small">Height</span>
+              <input type="range" class="form-range" id="heightSlider" min="40" max="320" step="1" value="140">
+              <span class="slider-value"></span>
+            </div>
+            <div class="slider-row" data-editor-panel="wave" data-editor-action="opacity">
+              <span class="text-muted small">Opacity</span>
+              <input type="range" class="form-range" id="opacitySlider" min="0.1" max="1.0" step="0.01" value="0.95">
+              <span class="slider-value"></span>
+            </div>
+            <div class="slider-row" data-editor-panel="wave" data-editor-action="glow">
+              <span class="text-muted small">Glow</span>
+              <input type="range" class="form-range" id="glowSlider" min="0" max="24" step="1" value="10">
+              <span class="slider-value"></span>
+            </div>
+          </div>
+          <div class="settings-group">
+            <div class="settings-section-label">Animation</div>
+            <div class="d-flex align-items-center justify-content-between">
+              <span class="text-muted small">Fade in on intro</span>
+              <div class="form-check form-switch mb-0"><input type="checkbox" class="form-check-input" role="switch" id="waveAnimateCheck" checked></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="control-group p-3" id="exportPanel">
+          <div class="settings-section-label mb-3">Export</div>
+          <div class="mb-3">
+            <label class="fw-semibold small text-muted mb-1 d-block" for="exportFilename">Filename</label>
+            <input type="text" class="form-control form-control-sm" id="exportFilename" placeholder="trackvis" spellcheck="false" autocomplete="off">
+          </div>
+          <div class="progress-bar mb-2" id="progressBar"><div class="progress-bar-fill" id="progressFill"></div></div>
+          <!-- genBtn kept in DOM for JS refs — Download lives in top nav -->
+          <button class="btn tv-btn-ink w-100" id="genBtn" disabled hidden>
+            <i class="bi bi-file-earmark-arrow-down-fill gen-icon-default" aria-hidden="true"></i>
+            <i class="bi bi-file-earmark-arrow-down gen-icon-hover" aria-hidden="true"></i>
+            Download
+          </button>
+          <button class="btn tv-btn-ghost w-100 mt-2" id="exportAllBtn" disabled data-bs-toggle="tooltip" data-bs-placement="top" title="Export separate MP4s for each ratio you&#39;ve set up. Only ratios you&#39;ve visited are included.">
+            Download all sizes
+          </button>
+          <button class="btn tv-btn-ghost w-100 mt-2" id="saveFrameBtn" disabled data-bs-toggle="tooltip" data-bs-placement="top" title="Download the current canvas frame as a JPG. Pause playback first to pick your moment.">
+            Save frame as JPG
+          </button>
+          <p class="text-muted small mt-2 mb-0" id="exportPanelHint" style="min-height:1.2em"></p>
+        </div>
+
+        <!-- Export (mobile only) -->
+        <div class="control-group" id="mobileExportPanel">
+          <div class="settings-section-label mb-3">Clip length</div>
+          <div class="mobile-clip-controls">
+            <div class="mobile-timeline-block">
+              <div class="mobile-timeline-head">
+                <span class="text-muted small">Start</span>
+                <span class="slider-value" id="mobileClipStartLabel">0:00</span>
+              </div>
+              <div class="timeline-wrap mobile-timeline-wrap" id="mobileTimelineWrap">
+                <canvas id="mobileTimeline" height="52"></canvas>
+              </div>
+            </div>
+            <div class="clip-duration-row" style="grid-template-columns:1fr auto">
+              <input type="range" class="form-range" id="mobileClipSlider" min="5" max="20" step="1" value="10">
+              <span class="slider-value" id="mobileClipLabel">10s</span>
+            </div>
+            <div class="clip-times">
+              <span id="mobileClipStart">0:00</span> → <span id="mobileClipEnd">0:10</span>
+              <span id="mobileClipLen">(10s)</span>
+            </div>
+          </div>
+          <div class="hint" id="mobileHint"></div>
+        </div>
+
+      </div>
+        </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile editor tool bar (shown when no sheet is open) -->
+<div class="mobile-tools" id="mobileTools">
+  <button type="button" class="mtool" data-sheet="textSection" aria-label="Text">
+    <span class="mtool-icon"><i data-lucide="type" aria-hidden="true"></i></span>
+    <span class="mtool-label">Text</span>
+  </button>
+  <button type="button" class="mtool" data-sheet="layoutSection" aria-label="Scene">
+    <span class="mtool-icon"><i data-lucide="clapperboard" aria-hidden="true"></i></span>
+    <span class="mtool-label">Scene</span>
+  </button>
+  <button type="button" class="mtool" data-sheet="photoSection" aria-label="Photo">
+    <span class="mtool-icon"><i data-lucide="image" aria-hidden="true"></i></span>
+    <span class="mtool-label">Photo</span>
+  </button>
+  <button type="button" class="mtool" data-sheet="waveSection" aria-label="Waveform">
+    <span class="mtool-icon"><i data-lucide="audio-lines" aria-hidden="true"></i></span>
+    <span class="mtool-label">Wave</span>
+  </button>
+  <button type="button" class="mtool tool-export" data-sheet="mobileExportPanel" aria-label="Clip length">
+    <span class="mtool-icon"><i data-lucide="timer" aria-hidden="true"></i></span>
+    <span class="mtool-label">Length</span>
+  </button>
+</div>
+
+<!-- Mobile scrim behind the sheet -->
+<div class="sheet-scrim" id="sheetScrim"></div>
+
+<!-- Tier 1: contextual action bar for the selected element -->
+<div class="el-actionbar" id="elActionbar" aria-hidden="true">
+  <button type="button" class="el-deselect" id="elDeselect" aria-label="Deselect">
+    <i class="bi bi-x" aria-hidden="true"></i>
+  </button>
+  <div class="el-actions" id="elActions"></div>
+</div>
+
+<!-- Tier 2: focused control panel for the chosen action -->
+<div class="action-sheet" id="actionSheet" aria-hidden="true">
+  <div class="action-sheet-head" id="actionSheetHandle">
+    <div class="sheet-grabber" aria-hidden="true"></div>
+    <span class="action-sheet-title" id="actionSheetTitle">Edit</span>
+    <button type="button" class="sheet-close" id="actionSheetDone">Done</button>
+  </div>
+  <div class="action-sheet-body" id="actionSheetBody"></div>
+</div>
+</div>
+
+<div class="modal fade" id="helpModal" tabindex="-1" aria-labelledby="helpTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <div>
+          <p class="text-muted small mb-1">Quick start</p>
+          <h2 class="modal-title h5 fw-semibold" id="helpTitle">Create your visual in four steps</h2>
+        </div>
+        <button type="button" class="tv-close" data-bs-dismiss="modal" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="tv-callout p-3 mb-3">
+          <p class="mb-2 small">Or skip the blank canvas — pick a starter scene and upload your track.</p>
+          <!-- A button, not a link. As an href this was a full page navigation, so the
+               modal never fired hidden.bs.modal, never wrote trackvis-help-seen, and
+               reappeared on the freshly loaded page — anyone who followed the modal's
+               own advice got it on every visit forever. -->
+          <button type="button" class="btn tv-btn-ink btn-sm" id="helpOpenTemplates" data-bs-dismiss="modal">Templates</button>
+        </div>
+        <!-- Keep this list honest. It described a sidebar item called "Image"
+             that has not existed since the rail became Assets / Templates /
+             Text / Layers / Scene, so step one sent every new reader looking
+             for a control that was not there. -->
+        <ol class="ps-3 mb-0">
+          <li class="mb-3">
+            <strong>Add your track</strong>
+            <div class="text-muted small">An MP3 or WAV. Use <em>Add a track</em> at the bottom of the screen, or <em>Assets</em> in the left rail.</div>
+          </li>
+          <li class="mb-3">
+            <strong>Add artwork</strong>
+            <div class="text-muted small">Album art works great. Open <em>Assets</em> to upload your own, or pick a photo or video from the built-in library.</div>
+          </li>
+          <li class="mb-3">
+            <strong>Make it yours</strong>
+            <div class="text-muted small"><em>Text</em> for headlines, <em>Layers</em> to pick the scene apart — the waveform lives there too, hidden until you switch it on. Click anything on the canvas to select it.</div>
+          </li>
+          <li>
+            <strong>Preview, then download</strong>
+            <div class="text-muted small">Hit <em>Preview</em> to hear your clip, then <em>Download</em> for an MP4.</div>
+          </li>
+        </ol>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn tv-btn-ink" data-bs-dismiss="modal" id="helpGotIt">Got it</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<input type="color" id="globalColorPicker" class="global-color-picker" tabindex="-1" aria-hidden="true">
+
+<script type="module" src="/icons.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_canvas.min.js"></script>
+<script type="module" src="/visual-effects.js"></script>
+<script src="/gl-fx.js"></script>
+    <!-- Self-hosted, not CDN. Fabric owns ALL canvas interaction: with the
+         legacy native drag handlers gone, a failed CDN fetch means no
+         selecting, dragging, resizing or cropping at all. That is not a
+         dependency worth leaving on someone else's uptime. -->
+    <script src="/vendor/fabric-7.4.0.min.js"></script>
+    <script type="module" src="/error-reporting.js"></script>
+  <script type="module" src="/main.js"></script>
+<script type="module" src="/help-guide.js"></script>
+<script type="module" src="/editor-schema.js"></script>
+<script type="module" src="/mobile-editor.js"></script>
+<script type="module" src="/desktop-editor.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Delete layer confirmation modal -->
+<!-- Download confirmation modal -->
+<div class="modal fade" id="downloadConfirmModal" tabindex="-1" aria-labelledby="downloadConfirmTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width:340px">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-1">
+        <h6 class="modal-title fw-semibold" id="downloadConfirmTitle">Download</h6>
+        <button type="button" class="tv-close" data-bs-dismiss="modal" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body pt-1 pb-2">
+        <div class="mb-2">
+          <label class="fw-semibold small text-muted mb-1 d-block" for="dlFilename">Filename</label>
+          <input type="text" class="form-control form-control-sm" id="dlFilename" placeholder="trackvis" spellcheck="false" autocomplete="off">
+        </div>
+        <p class="text-muted small mb-1" id="dlFormatLine" style="font-size:0.78rem"></p>
+        <p class="text-muted small mb-0" id="downloadConfirmBody" style="font-size:0.78rem">This will render and download your video as an MP4. Rendering takes 15–60 seconds depending on clip length.</p>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-sm tv-btn-ghost" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-sm tv-btn-ink" id="downloadConfirmBtn">
+          <i data-lucide="download" class="me-1" aria-hidden="true"></i>Download
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="newSceneModal" tabindex="-1" aria-labelledby="newSceneModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-sm modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="modal-title fw-semibold" id="newSceneModalLabel">Start a new scene?</h6>
+        <button type="button" class="tv-close" data-bs-dismiss="modal" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body py-2 text-muted small">
+        This resets all layers and settings to defaults. Your audio track stays loaded.
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-sm tv-btn-ghost" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-sm tv-btn-danger" id="newSceneConfirmBtn">New scene</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="deleteLayerModal" tabindex="-1" aria-labelledby="deleteLayerModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-sm modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="modal-title fw-semibold" id="deleteLayerModalLabel">Remove layer?</h6>
+        <button type="button" class="tv-close" data-bs-dismiss="modal" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body py-2 text-muted small" id="deleteLayerModalBody">
+        This will remove this text layer from your design.
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-sm tv-btn-ghost" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-sm tv-btn-danger" id="deleteLayerConfirmBtn">Remove</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Save as template modal -->
+<div class="modal fade" id="saveTemplateModal" tabindex="-1" aria-labelledby="saveTemplateModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-sm modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="modal-title fw-semibold" id="saveTemplateModalLabel">Save as template</h6>
+        <button type="button" class="tv-close" data-bs-dismiss="modal" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body py-2">
+        <label class="form-label small text-muted mb-1" for="saveTemplateName">Name</label>
+        <input type="text" class="form-control form-control-sm" id="saveTemplateName" placeholder="My template" maxlength="50" autocomplete="off">
+        <div class="small text-warning-emphasis mt-2" id="saveTemplateVideoWarning" hidden>
+          Your video won't be saved with this template — only photos carry over. You'll need to re-upload it when you reopen this template.
+        </div>
+        <div class="small text-danger mt-2" id="saveTemplateError" role="alert" hidden></div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-sm tv-btn-ghost" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-sm tv-btn-ink" id="saveTemplateConfirmBtn">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Pexels stock search modal -->
+<!-- Source chooser. "Photo/Video" used to create an empty layer immediately and
+     leave you to find the upload control — and cancelling left an orphan layer
+     behind. Choosing the source FIRST means the layer is only created once
+     there is something to put in it. -->
+<div class="modal fade" id="mediaSourceModal" tabindex="-1" aria-labelledby="mediaSourceLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width:420px">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="modal-title fw-semibold" id="mediaSourceLabel">Add photo or video</h6>
+        <button type="button" class="tv-close" data-bs-dismiss="modal" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body pt-2 pb-4">
+        <div class="d-grid gap-2">
+          <button type="button" class="btn tv-btn-ghost text-start d-flex align-items-center gap-3 py-3" id="mediaSourceUpload">
+            <span class="media-chip media-chip--upload"><i data-lucide="upload" aria-hidden="true"></i></span>
+            <span><span class="d-block fw-semibold">Upload your own</span><span class="d-block small text-muted">Photo or video from this device</span></span>
+          </button>
+          <button type="button" class="btn tv-btn-ghost text-start d-flex align-items-center gap-3 py-3" id="mediaSourcePexels">
+            <span class="media-chip media-chip--pexels"><i data-lucide="image" aria-hidden="true"></i></span>
+            <span><span class="d-block fw-semibold">Stock media</span><span class="d-block small text-muted">Search free photos and video from Pexels</span></span>
+          </button>
+          <button type="button" class="btn tv-btn-ghost text-start d-flex align-items-center gap-3 py-3" id="mediaSourceIcons">
+            <span class="media-chip media-chip--icons"><i data-lucide="music" aria-hidden="true"></i></span>
+            <span><span class="d-block fw-semibold">Streaming icons</span><span class="d-block small text-muted">Spotify, Apple Music, Bandcamp and more</span></span>
+          </button>
+          <button type="button" class="btn tv-btn-ghost text-start d-flex align-items-center gap-3 py-3" id="mediaSourceElements">
+            <span class="media-chip media-chip--elements"><i data-lucide="sparkles" aria-hidden="true"></i></span>
+            <span><span class="d-block fw-semibold">Elements</span><span class="d-block small text-muted">Shapes, doodles, arrows and 1,595 emoji</span></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Streaming icon picker. Deliberately the same shell as #pexelsModal below —
+     same dialog size, same header, same segmented tabs, same grid — because it
+     is the same job (browse a set, pick one) and two picker layouts for one
+     job is just two things to learn. Color is NOT chosen here: a placed mark
+     recolors from its own Adjust tab, so it stays changeable. -->
+<div class="modal fade" id="iconPickerModal" tabindex="-1" aria-labelledby="iconPickerLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="modal-title fw-semibold" id="iconPickerLabel">Streaming icons <span class="text-muted fw-normal small">recolor them once placed</span></h6>
+        <button type="button" class="tv-close" data-bs-dismiss="modal" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body pt-2">
+        <div class="d-flex align-items-center gap-2 mb-3">
+          <div class="tv-segment" role="group" aria-label="Mark type" style="flex-shrink:0">
+            <button class="seg-btn active" id="iconTabIcon">Symbols</button>
+            <button class="seg-btn" id="iconTabLogo">Wordmarks</button>
+          </div>
+        </div>
+        <div id="iconGrid" class="pexels-grid"></div>
+        <div id="iconStatus" class="text-center text-muted small py-3">Loading…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="videoTrimModal" tabindex="-1" aria-labelledby="videoTrimLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="modal-title fw-semibold" id="videoTrimLabel">Choose where this video starts</h6>
+        <button type="button" class="tv-close" data-bs-dismiss="modal" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body pt-2">
+        <video id="videoTrimPreview" playsinline muted style="width:100%;max-height:46vh;background:#000;border-radius:10px;display:block"></video>
+        <!-- The window is a fixed width: the scene's length is already set by
+             the song, so only the start is up for choosing. Dragging it is
+             the whole interaction. -->
+        <div class="video-trim-track" id="videoTrimTrack">
+          <div class="video-trim-window" id="videoTrimWindow"></div>
+          <div class="video-trim-playhead" id="videoTrimPlayhead"></div>
+        </div>
+        <div class="d-flex justify-content-between text-muted small" style="font-variant-numeric:tabular-nums">
+          <span id="videoTrimStart">0:00.0</span>
+          <span id="videoTrimLength"></span>
+          <span id="videoTrimEnd">0:00.0</span>
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn tv-btn-ghost btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn tv-btn-ink btn-sm" id="videoTrimApply">Use this section</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="elementPickerModal" tabindex="-1" aria-labelledby="elementPickerLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="modal-title fw-semibold" id="elementPickerLabel">Elements</h6>
+        <button type="button" class="tv-close" data-bs-dismiss="modal" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body pt-2">
+        <!-- Sticky for the same reason as the Pexels panel: reparented into
+             the drawer's scrolling .assets-body, and unpinned this scrolled
+             away (and under the panel's own tab bar) along with the grid.
+             Emoji's category chips are wrapped in with the source toggle +
+             search rather than left to scroll, since "which group" is
+             exactly the kind of context you still need once the grid has
+             moved. Graphics no longer uses a chip row — see
+             #elementGraphicsRoot/#elementGraphicsItem below — so this stays
+             emoji-only now. -->
+        <div class="assets-sticky-header">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <div class="tv-segment" role="group" aria-label="Element source" style="flex-shrink:0">
+              <button class="seg-btn active" id="elementTabGraphics">Graphics</button>
+              <button class="seg-btn" id="elementTabEmoji">Emoji</button>
+            </div>
+            <div class="input-group" id="emojiSearchWrap" hidden>
+              <input type="text" class="form-control form-control-sm" id="emojiSearchInput" placeholder="Search 1,595 emoji: skull, fire, star…" autocomplete="off">
+            </div>
+          </div>
+          <div class="tv-segment mb-3" role="group" aria-label="Emoji group" id="elementTabs" style="overflow-x:auto;flex-wrap:nowrap"></div>
+        </div>
+
+        <!-- Graphics: root category grid, or (drilled in) a breadcrumb +
+             the item grid. Exactly one of the two views is visible at a
+             time — driven by drill-down-panel.js, wired in
+             initElementsPicker(). -->
+        <div id="elementGraphicsPane">
+          <div data-drill-view="root" id="elementGraphicsRoot" class="motion-card-grid"></div>
+          <div data-drill-view="item" id="elementGraphicsItem">
+            <button type="button" class="crumb-back mb-2" data-drill-back aria-label="Back to categories">
+              <i data-lucide="chevron-left" aria-hidden="true"></i>
+              <span class="crumb-title" id="elementGraphicsCrumbTitle"></span>
+            </button>
+            <div id="elementGrid" class="pexels-grid"></div>
+            <div id="elementStatus" class="text-center text-muted small py-3">Loading…</div>
+          </div>
+        </div>
+
+        <!-- Emoji: unchanged flat grid, own ids now that renderChunked no
+             longer hardcodes one shared grid. -->
+        <div id="elementEmojiPane" hidden>
+          <div id="elementEmojiGrid" class="pexels-grid pexels-grid--emoji"></div>
+          <div id="elementEmojiStatus" class="text-center text-muted small py-3">Loading…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="pexelsModal" tabindex="-1" aria-labelledby="pexelsModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="modal-title fw-semibold" id="pexelsModalLabel">Stock media <span class="text-muted fw-normal small">powered by Pexels</span></h6>
+        <button type="button" class="tv-close" data-bs-dismiss="modal" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body pt-2">
+        <!-- Sticky once this body is reparented into the drawer's scrolling
+             .assets-body (see mountPexelsInline in pexels.js) — otherwise the
+             media-type toggle and search scroll away with the grid, which was
+             reported, and worse, scroll PARTWAY under the panel's own tab bar
+             above it, since that bar is pinned and this was not. -->
+        <div class="d-flex align-items-center gap-2 mb-3 assets-sticky-header">
+          <div class="tv-segment" role="group" aria-label="Media type" style="flex-shrink:0">
+            <button class="seg-btn active" id="pexelsTabVideo">Video</button>
+            <button class="seg-btn" id="pexelsTabPhoto">Photo</button>
+          </div>
+          <div class="input-group">
+            <input type="text" class="form-control form-control-sm" id="pexelsSearchInput" placeholder="Search: sunset, city, abstract…" autocomplete="off">
+            <button class="btn tv-btn-ink btn-sm" type="button" id="pexelsSearchBtn">Search</button>
+          </div>
+        </div>
+        <div id="pexelsGrid" class="pexels-grid"></div>
+        <div id="pexelsStatus" class="text-center text-muted small py-3" hidden>Searching…</div>
+        <div class="d-flex justify-content-between align-items-center mt-2" id="pexelsPagination" hidden>
+          <button type="button" class="btn tv-btn-ghost btn-sm" id="pexelsPrevBtn" disabled>← Prev</button>
+          <span class="text-muted small" id="pexelsPageLabel">Page 1</span>
+          <button type="button" class="btn tv-btn-ghost btn-sm" id="pexelsNextBtn">Next →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="stickerModal" tabindex="-1" aria-labelledby="stickerModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="modal-title fw-semibold" id="stickerModalLabel">Stickers <span class="text-muted fw-normal small">Powered by LottieFiles</span></h6>
+        <button type="button" class="tv-close" data-bs-dismiss="modal" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body pt-2">
+        <input type="text" class="form-control form-control-sm mb-3" id="stickerSearch" placeholder="Search: spotify, fire, confetti, music…" autocomplete="off">
+        <div id="stickerGrid" class="sticker-grid"></div>
+        <div id="stickerStatus" class="text-center text-muted small py-3">Search for animations above</div>
+        <div class="d-flex justify-content-between align-items-center mt-2" id="stickerPagination" hidden>
+          <button type="button" class="btn tv-btn-ghost btn-sm" id="stickerPrevBtn" disabled>← Prev</button>
+          <span class="text-muted small" id="stickerPageLabel">Page 1</span>
+          <button type="button" class="btn tv-btn-ghost btn-sm" id="stickerNextBtn">Next →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container position-fixed end-0 p-3" id="tvToastContainer" style="z-index:9999; top: 4rem">
+  <div id="tvToast" class="toast align-items-center text-white bg-dark border-0" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="2500">
+    <div class="d-flex">
+      <div class="toast-body" id="tvToastBody"></div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="tvConfirmModal" tabindex="-1" aria-labelledby="tvConfirmModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width:400px">
+    <div class="modal-content" style="border-radius:16px;border-color:var(--tv-line)">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="modal-title fw-semibold" id="tvConfirmModalTitle"></h6>
+        <button type="button" class="tv-close" data-bs-dismiss="modal" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body pt-2" id="tvConfirmModalBody" style="font-size:.875rem"></div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-sm tv-btn-ghost" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-sm btn-danger" id="tvConfirmModalConfirm">Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="whatsNewModal" tabindex="-1" aria-labelledby="whatsNewModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable" style="max-width:480px">
+    <div class="modal-content" style="border-radius:16px;border-color:var(--tv-line)">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="modal-title fw-semibold" id="whatsNewModalLabel">What's new</h6>
+        <button type="button" class="tv-close" data-bs-dismiss="modal" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body pt-2" id="whatsNewModalBody" style="font-size:.875rem"></div>
+      <div class="modal-footer border-0 pt-0">
+        <a href="https://github.com/tjmapes/trackvis-open/commits/main" target="_blank" rel="noopener" class="btn btn-sm tv-btn-ghost">View full history</a>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

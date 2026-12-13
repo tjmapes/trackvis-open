@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, follow">
+<meta charset="utf-8">
+<title>Text box prototype — Canva-style</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Instrument+Serif:ital,wght@0,400;1,400&family=Bebas+Neue&display=swap');
+  html, body { margin: 0; height: 100%; background: #1a1a1d; font-family: system-ui, sans-serif; color: #eee; overflow: hidden; }
+  .wrap { display: flex; height: 100%; }
+  .stage-col {
+    flex: 1; position: relative; overflow: hidden;
+    background-image:
+      linear-gradient(45deg, #2a2a2e 25%, transparent 25%), linear-gradient(-45deg, #2a2a2e 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #2a2a2e 75%), linear-gradient(-45deg, transparent 75%, #2a2a2e 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    background-color: #1f1f22;
+  }
+  /* Fabric's own canvas fills the whole zoomable/pannable viewport. */
+  #overlayCanvas { position: absolute; inset: 0; }
+  /* The REAL render canvas keeps a fixed native resolution (540x960 — the
+     actual export pixels) and is CSS-transformed every frame to sit exactly
+     where the Fabric artboard object currently is on screen, so panning/
+     zooming the Fabric viewport visually carries the real render with it. */
+  #realCanvas { position: absolute; top: 0; left: 0; width: 540px; height: 960px; transform-origin: 0 0; box-shadow: 0 0 0 1px rgba(255,255,255,.15), 0 20px 60px rgba(0,0,0,.5); pointer-events: none; }
+  .zoom-hud { position: absolute; bottom: 14px; left: 14px; background: rgba(0,0,0,.55); color: #ccc; font-size: 12px; padding: 6px 10px; border-radius: 6px; display: flex; gap: 10px; align-items: center; }
+  .zoom-hud button { background: #333; color: #eee; border: none; border-radius: 4px; width: 22px; height: 22px; cursor: pointer; }
+  .side { width: 320px; background: #222; padding: 16px; overflow-y: auto; box-sizing: border-box; }
+  .side h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: #999; margin: 0 0 8px; }
+  .row { margin-bottom: 14px; }
+  .row label { display: block; font-size: 12px; color: #aaa; margin-bottom: 4px; }
+  .row input[type="range"] { width: 100%; }
+  .row input[type="text"], .row select, .row textarea { width: 100%; box-sizing: border-box; background: #111; color: #eee; border: 1px solid #444; border-radius: 4px; padding: 6px; font-size: 13px; }
+  .row textarea { resize: vertical; min-height: 44px; }
+  .val { color: #7ad; font-size: 11px; }
+  .toggle-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .toggle-row input { margin: 0; }
+  .note { font-size: 11px; color: #888; line-height: 1.5; margin-top: 20px; border-top: 1px solid #333; padding-top: 12px; }
+  .layer-list button { display: block; width: 100%; text-align: left; background: #181818; color: #ddd; border: 1px solid #333; border-radius: 4px; padding: 8px; margin-bottom: 6px; cursor: pointer; font-size: 13px; }
+  .layer-list button.active { border-color: #7ad; color: #7ad; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage-col" id="stageCol">
+    <canvas id="realCanvas" width="540" height="960"></canvas>
+    <canvas id="overlayCanvas"></canvas>
+    <div class="zoom-hud">
+      <button id="zoomOutBtn">−</button>
+      <span id="zoomLabel">100%</span>
+      <button id="zoomInBtn">+</button>
+      <button id="zoomFitBtn" title="Fit to view">⤢</button>
+    </div>
+  </div>
+  <div class="side">
+    <h2>Layers</h2>
+    <div class="layer-list" id="layerList"></div>
+
+    <h2>Selected layer</h2>
+    <div class="row">
+      <label>Text</label>
+      <textarea id="textInput"></textarea>
+    </div>
+    <div class="row">
+      <label>Font size <span class="val" id="sizeVal"></span></label>
+      <input type="range" id="sizeSlider" min="12" max="220" step="1">
+    </div>
+    <div class="row">
+      <label>Font</label>
+      <select id="familySelect">
+        <option value="instrument-sans">Instrument Sans</option>
+        <option value="instrument-serif">Instrument Serif</option>
+        <option value="bebas">Bebas Neue</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>Align</label>
+      <select id="alignSelect">
+        <option value="left">Left</option>
+        <option value="center">Center</option>
+        <option value="right">Right</option>
+      </select>
+    </div>
+
+    <div class="toggle-row">
+      <input type="checkbox" id="showEmBox">
+      <label for="showEmBox" style="margin:0">Show em-box too (debug overlay)</label>
+    </div>
+
+    <div class="note" id="statusNote"></div>
+
+    <div class="note">
+      <strong>Zoom/pan</strong>: scroll wheel zooms to cursor. Space+drag (or
+      middle-mouse drag) pans. "⤢" fits the artboard back into view — same
+      mechanic as canva-clone's <code>autoZoom()</code> (Fabric's own
+      <code>viewportTransform</code> + <code>zoomToPoint</code>, nothing
+      exotic). The artboard is just a bordered region inside a
+      viewport-sized Fabric canvas, not a canvas-sized Fabric canvas — that's
+      the one change that makes off-canvas handles reachable.
+    </div>
+    <div class="note">
+      <strong>Live reflow</strong>: dragging a side handle now updates
+      <code>layer.wrapWidth</code> on every frame (not just on release), so
+      the real text reflows inside the box as you drag — the actual bug
+      found in the previous version of this prototype.
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/fabric@7.4.0/dist/index.min.js"></script>
+<script>
+(function () {
+  // ---- Mirrors main.js's real data model exactly (see FONT_FAMILIES / textLayers defaults) ----
+  const FONT_FAMILIES = {
+    'instrument-sans':  { stack: '"Instrument Sans", sans-serif' },
+    'instrument-serif': { stack: '"Instrument Serif", serif' },
+    'bebas':            { stack: '"Bebas Neue", sans-serif' },
+  };
+
+  const ARTBOARD_W = 540, ARTBOARD_H = 960;
+
+  const layers = {
+    text1: { text: 'your artist', x: 0.5, y: 0.12, size: 90, family: 'instrument-serif', bold: false, italic: false, align: 'center', rotation: 0, wrapWidth: null },
+    text2: { text: 'Song name goes here', x: 0.5, y: 0.32, size: 40, family: 'instrument-sans', bold: true, italic: false, align: 'center', rotation: 0, wrapWidth: null },
+    text3: { text: 'LIGHT HOUSE', x: 0.08, y: 0.55, size: 70, family: 'bebas', bold: false, italic: false, align: 'left', rotation: -8, wrapWidth: null },
+  };
+  let activeId = 'text1';
+
+  const realCanvas = document.getElementById('realCanvas');
+  const rctx = realCanvas.getContext('2d');
+
+  function layerFontCss(layer, sizePx) {
+    const fam = FONT_FAMILIES[layer.family] || FONT_FAMILIES['instrument-sans'];
+    const weight = layer.bold ? 700 : 400;
+    const style = layer.italic ? 'italic ' : '';
+    return `${style}${weight} ${sizePx}px ${fam.stack}`;
+  }
+
+  // Word-wrap first (matches the old behavior); when a single word is
+  // wider than maxWidth on its own, drop to character-level breaking for
+  // just that word instead of letting it overflow — matches Canva exactly
+  // (drag a box narrower than a word and it breaks mid-word, no clamp
+  // needed at all since ANY width is now achievable one character at a
+  // time). Simpler than the previous "never collapse below the widest
+  // word" clamp, and doesn't need one.
+  function wrapTextLine(ctx, line, maxWidth) {
+    const words = line.split(' ');
+    const out = [];
+    let cur = '';
+    const fits = s => ctx.measureText(s).width <= maxWidth;
+    const flush = () => { if (cur) { out.push(cur); cur = ''; } };
+
+    for (const word of words) {
+      const attempt = cur ? cur + ' ' + word : word;
+      if (fits(attempt)) { cur = attempt; continue; }
+      flush();
+      if (fits(word)) { cur = word; continue; }
+      // Word alone is still too wide — character-split it.
+      let chunk = '';
+      for (const ch of word) {
+        const test = chunk + ch;
+        if (!fits(test) && chunk) { out.push(chunk); chunk = ch; }
+        else chunk = test;
+      }
+      cur = chunk;
+    }
+    flush();
+    return out;
+  }
+
+  // ============================================================
+  // THE ONE measurement function — both the overlay box (read) and the
+  // write-back-to-layer-data path (write, via its exact inverse below) use
+  // this same output. No lineHeight input: fixed multiple of real font
+  // metrics, so there's no user-reachable value that can desync box vs ink.
+  // ============================================================
+  const LINE_SPACING_MULT = 1.25;
+
+  function measureTextBox(layer) {
+    const sizePx = layer.size;
+    rctx.font = layerFontCss(layer, sizePx);
+    rctx.textBaseline = 'alphabetic';
+
+    const hardLines = layer.text.split('\n');
+    const lines = layer.wrapWidth
+      ? hardLines.flatMap(l => wrapTextLine(rctx, l, layer.wrapWidth * ARTBOARD_W))
+      : hardLines;
+
+    let maxWidth = 0;
+    let maxAscent = 0, maxDescentAny = 0;
+    const metricsPerLine = lines.map(line => {
+      const m = rctx.measureText(line || ' ');
+      maxWidth = Math.max(maxWidth, m.width);
+      maxAscent = Math.max(maxAscent, m.fontBoundingBoxAscent ?? m.actualBoundingBoxAscent);
+      maxDescentAny = Math.max(maxDescentAny, m.fontBoundingBoxDescent ?? m.actualBoundingBoxDescent);
+      return m;
+    });
+    // The box can never be narrower than the widest line actually needs —
+    // a wrap only breaks BETWEEN words, so a single unbreakable word (or a
+    // requested wrapWidth narrower than any word in the text) would
+    // otherwise shrink the box smaller than the text itself, overflowing it
+    // (a real reported bug/request: "the container should never be smaller
+    // than the text inside"). maxWidth here is the ACTUAL measured width of
+    // the widest post-wrap line, so this clamp is exact, not a guess.
+    const width = layer.wrapWidth ? Math.max(layer.wrapWidth * ARTBOARD_W, maxWidth) : maxWidth;
+    const lineStep = (maxAscent + maxDescentAny) * LINE_SPACING_MULT;
+    const first = metricsPerLine[0];
+    const last = metricsPerLine[metricsPerLine.length - 1];
+    const height = lines.length > 1
+      ? (lines.length - 1) * lineStep + first.actualBoundingBoxAscent + last.actualBoundingBoxDescent
+      : first.actualBoundingBoxAscent + first.actualBoundingBoxDescent;
+
+    return { lines, width, height, lineStep, firstAscent: first.actualBoundingBoxAscent, metricsPerLine };
+  }
+
+  function boxTopLeft(layer, box) {
+    const ax = layer.x * ARTBOARD_W;
+    const ay = layer.y * ARTBOARD_H;
+    const left = layer.align === 'center' ? ax - box.width / 2
+               : layer.align === 'right' ? ax - box.width
+               : ax;
+    return { left, top: ay };
+  }
+
+  function layerAnchorFromTopLeft(layer, left, top, box) {
+    const ax = layer.align === 'center' ? left + box.width / 2
+             : layer.align === 'right' ? left + box.width
+             : left;
+    return {
+      x: Math.max(0, Math.min(1, ax / ARTBOARD_W)),
+      y: Math.max(0, Math.min(1, top / ARTBOARD_H)),
+    };
+  }
+
+  // ---- Real renderer: draws exactly what measureTextBox measured, at the
+  // artboard's OWN native resolution (540x960) — completely independent of
+  // the Fabric viewport's current zoom/pan. CSS transform (below) is what
+  // makes it track the viewport visually. ----
+  function drawReal() {
+    rctx.clearRect(0, 0, ARTBOARD_W, ARTBOARD_H);
+    rctx.fillStyle = '#fff';
+    rctx.fillRect(0, 0, ARTBOARD_W, ARTBOARD_H);
+    Object.entries(layers).forEach(([id, layer]) => {
+      const box = measureTextBox(layer);
+      const { left, top } = boxTopLeft(layer, box);
+      rctx.save();
+      const cx = left + box.width / 2;
+      const cy = top + box.height / 2;
+      rctx.translate(cx, cy);
+      rctx.rotate((layer.rotation || 0) * Math.PI / 180);
+      rctx.translate(-cx, -cy);
+      rctx.font = layerFontCss(layer, layer.size);
+      rctx.textBaseline = 'alphabetic';
+      rctx.textAlign = layer.align === 'center' ? 'center' : layer.align === 'right' ? 'right' : 'left';
+      rctx.fillStyle = '#2a2a2a';
+      const drawX = layer.align === 'center' ? left + box.width / 2 : layer.align === 'right' ? left + box.width : left;
+      box.lines.forEach((line, i) => {
+        rctx.fillText(line, drawX, top + box.firstAscent + i * box.lineStep);
+      });
+      rctx.restore();
+    });
+  }
+
+  // ============================================================
+  // Zoomable/pannable artboard (canva-clone's technique, ported): the Fabric
+  // canvas is sized to the FULL viewport, not to the artboard. The artboard
+  // is a plain bordered rect living in Fabric's own coordinate space at
+  // (0,0)-(540,960); canvas.viewportTransform pans/zooms the whole view.
+  // Proxies' left/top/width/height stay in artboard-space the whole time
+  // (measureTextBox never changes) — only the CANVAS's viewport moves.
+  // ============================================================
+  const stageCol = document.getElementById('stageCol');
+  const fabricCanvas = new fabric.Canvas('overlayCanvas', { backgroundColor: 'transparent', uniScaleKey: null, selection: false });
+
+  const artboardBorder = new fabric.Rect({
+    // Explicit — Fabric 7's default originX/originY is 'center' (changed
+    // from 'left'/'top' in older Fabric versions). Every other object in
+    // this file sets origin explicitly for exactly this reason; this was
+    // the one that didn't, so it rendered centered on world (0,0) — spanning
+    // (-270,-480)-(270,480) instead of (0,0)-(540,960) — a genuine
+    // world-space placement bug, not anything to do with viewport/zoom math
+    // (confirmed live via aCoords; explains why it never changed regardless
+    // of which viewport-transform fix was tried).
+    originX: 'left', originY: 'top',
+    left: 0, top: 0, width: ARTBOARD_W, height: ARTBOARD_H,
+    fill: 'transparent', stroke: '#7ad', strokeWidth: 1,
+    selectable: false, evented: false, excludeFromExport: true,
+  });
+  fabricCanvas.add(artboardBorder);
+
+  function resizeFabricToContainer() {
+    fabricCanvas.setDimensions({ width: stageCol.clientWidth, height: stageCol.clientHeight });
+  }
+
+  function syncRealCanvasTransform() {
+    // Read the artboard's current on-screen position/scale straight off
+    // Fabric's own viewport transform — single source of truth, so the real
+    // canvas can never drift from what Fabric is actually displaying.
+    const vt = fabricCanvas.viewportTransform;
+    realCanvas.style.transform = `matrix(${vt[0]},${vt[1]},${vt[2]},${vt[3]},${vt[4]},${vt[5]})`;
+    document.getElementById('zoomLabel').textContent = Math.round(vt[0] * 100) + '%';
+    // The actual root cause of the persistent stray-rectangle artifact: an
+    // object's RENDER automatically respects the live viewportTransform every
+    // frame, but its cached aCoords (screen-space corner coords used for the
+    // SELECTION BOX/controls) do not — they're computed once by setCoords()
+    // and only that. buildProxy()/syncProxy() ran before fitToView() first
+    // set a real zoom/pan, so the active proxy's selection handles were
+    // frozen at their identity-transform position forever after, drawn at
+    // the wrong place/scale on every subsequent frame regardless of the
+    // (correctly rendered) object underneath. Any viewport change must
+    // refresh every object's coords, not just re-render.
+    fabricCanvas.forEachObject(obj => obj.setCoords());
+  }
+
+  function fitToView(animate) {
+    const scale = fabric.util.findScaleToFit(artboardBorder, { width: stageCol.clientWidth, height: stageCol.clientHeight }) * 0.9;
+    fabricCanvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
+    const center = fabricCanvas.getCenterPoint();
+    fabricCanvas.zoomToPoint(new fabric.Point(center.x, center.y), scale);
+    // Artboard is always fixed at world-space (0,0)-(ARTBOARD_W,ARTBOARD_H) —
+    // computed directly rather than via artboardBorder.getCenterPoint(),
+    // which returned (0,0) here (its coordinate cache isn't populated yet
+    // this early in boot, before the object's first render pass) and
+    // silently centered the artboard's CORNER on the viewport instead of
+    // its center — a real bug, confirmed live via getBoundingClientRect().
+    const abCenter = { x: ARTBOARD_W / 2, y: ARTBOARD_H / 2 };
+    // Build a FRESH array rather than mutating fabricCanvas.viewportTransform
+    // in place and passing that same reference back to setViewportTransform —
+    // this prototype called fitToView() twice in quick succession (boot +
+    // ResizeObserver's initial fire), and passing back the identical array
+    // reference left the actually-painted frame stuck on an earlier, wrong
+    // transform (confirmed live: getBoundingClientRect()/getObjects() always
+    // reported the correct fresh numbers, yet the rendered pixels didn't
+    // match — only explainable by the paint pipeline not detecting a change).
+    const prevVt = fabricCanvas.viewportTransform;
+    const vt = [
+      prevVt[0], prevVt[1], prevVt[2], prevVt[3],
+      fabricCanvas.width / 2 - abCenter.x * prevVt[0],
+      fabricCanvas.height / 2 - abCenter.y * prevVt[3],
+    ];
+    fabricCanvas.setViewportTransform(vt);
+    syncRealCanvasTransform();
+    fabricCanvas.requestRenderAll();
+  }
+
+  let sawFirstResize = false;
+  new ResizeObserver(() => {
+    if (!sawFirstResize) { sawFirstResize = true; return; } // boot's own fitToView() already handled the initial layout
+    resizeFabricToContainer();
+    fitToView();
+  }).observe(stageCol);
+
+  fabricCanvas.on('mouse:wheel', opt => {
+    const delta = opt.e.deltaY;
+    let zoom = fabricCanvas.getZoom();
+    zoom *= 0.999 ** delta;
+    zoom = Math.max(0.1, Math.min(6, zoom));
+    fabricCanvas.zoomToPoint({ x: opt.e.offsetX, y: opt.e.offsetY }, zoom);
+    syncRealCanvasTransform();
+    opt.e.preventDefault();
+    opt.e.stopPropagation();
+  });
+
+  // Space+drag or middle-mouse drag pans, matching Figma/Canva convention —
+  // left-drag stays reserved for moving/resizing objects.
+  let spaceDown = false;
+  let panning = false;
+  let lastPanPoint = null;
+  window.addEventListener('keydown', e => { if (e.code === 'Space') { spaceDown = true; fabricCanvas.defaultCursor = 'grab'; } });
+  window.addEventListener('keyup', e => { if (e.code === 'Space') { spaceDown = false; fabricCanvas.defaultCursor = 'default'; } });
+  fabricCanvas.on('mouse:down', opt => {
+    if (spaceDown || opt.e.button === 1) {
+      panning = true;
+      lastPanPoint = { x: opt.e.clientX, y: opt.e.clientY };
+      fabricCanvas.selection = false;
+    }
+  });
+  fabricCanvas.on('mouse:move', opt => {
+    if (!panning) return;
+    const vt = fabricCanvas.viewportTransform;
+    vt[4] += opt.e.clientX - lastPanPoint.x;
+    vt[5] += opt.e.clientY - lastPanPoint.y;
+    lastPanPoint = { x: opt.e.clientX, y: opt.e.clientY };
+    fabricCanvas.requestRenderAll();
+    syncRealCanvasTransform();
+  });
+  fabricCanvas.on('mouse:up', () => { panning = false; });
+  document.getElementById('zoomInBtn').addEventListener('click', () => {
+    const c = fabricCanvas.getCenterPoint();
+    fabricCanvas.zoomToPoint(new fabric.Point(c.x, c.y), Math.min(6, fabricCanvas.getZoom() * 1.2));
+    syncRealCanvasTransform();
+  });
+  document.getElementById('zoomOutBtn').addEventListener('click', () => {
+    const c = fabricCanvas.getCenterPoint();
+    fabricCanvas.zoomToPoint(new fabric.Point(c.x, c.y), Math.max(0.1, fabricCanvas.getZoom() / 1.2));
+    syncRealCanvasTransform();
+  });
+  document.getElementById('zoomFitBtn').addEventListener('click', () => fitToView());
+
+  // ---- Text proxies (same as before) ----
+  const proxyById = {};
+  const emBoxById = {};
+
+  // ============================================================
+  // Canva-style control chrome: thin purple border, circular corner
+  // handles, and elongated PILL-shaped side handles (Fabric has no native
+  // pill control shape — corner controls only support 'circle'/'rect' via
+  // cornerStyle — so side handles get a custom `render` callback drawing a
+  // rounded rect via canvas path arcs, matching Canva's actual look rather
+  // than approximating with a plain square).
+  // ============================================================
+  const CANVA_PURPLE = '#8b3dff';
+
+  function renderPillControl(vertical) {
+    // vertical=true: tall pill for left/right (horizontal-resize) handles.
+    // vertical=false: wide pill for top/bottom (vertical-resize) handles.
+    const w = vertical ? 8 : 20;
+    const h = vertical ? 20 : 8;
+    return function (ctx, left, top, styleOverride, fabricObject) {
+      const r = Math.min(w, h) / 2;
+      ctx.save();
+      ctx.translate(left, top);
+      ctx.rotate(fabric.util.degreesToRadians(fabricObject.angle));
+      ctx.fillStyle = '#fff';
+      ctx.strokeStyle = CANVA_PURPLE;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-w / 2 + r, -h / 2);
+      ctx.lineTo(w / 2 - r, -h / 2);
+      ctx.arcTo(w / 2, -h / 2, w / 2, -h / 2 + r, r);
+      ctx.lineTo(w / 2, h / 2 - r);
+      ctx.arcTo(w / 2, h / 2, w / 2 - r, h / 2, r);
+      ctx.lineTo(-w / 2 + r, h / 2);
+      ctx.arcTo(-w / 2, h / 2, -w / 2, h / 2 - r, r);
+      ctx.lineTo(-w / 2, -h / 2 + r);
+      ctx.arcTo(-w / 2, -h / 2, -w / 2 + r, -h / 2, r);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    };
+  }
+
+  function applyCanvaControlStyle(proxy) {
+    proxy.set({
+      borderColor: CANVA_PURPLE,
+      borderScaleFactor: 1.5,
+      cornerStyle: 'circle',
+      cornerColor: '#fff',
+      cornerStrokeColor: CANVA_PURPLE,
+      cornerSize: 10,
+      transparentCorners: false,
+    });
+    proxy.controls.ml.render = renderPillControl(true);
+    proxy.controls.mr.render = renderPillControl(true);
+  }
+
+  const bottomRotateControl = new fabric.Control({
+    x: 0, y: 0.5, offsetY: 40,
+    actionHandler: fabric.controlsUtils.rotationWithSnapping,
+    cursorStyleHandler: fabric.controlsUtils.rotationStyleHandler,
+    withConnection: true,
+    actionName: 'rotate',
+    render: (ctx, left, top, styleOverride, fabricObject) => {
+      // Canva's rotate handle: a small white circle with a purple ring and
+      // a rotate glyph, floating below the box (no connector line drawn —
+      // withConnection above still helps the hit-target, just not painted).
+      ctx.save();
+      ctx.translate(left, top);
+      ctx.rotate(fabric.util.degreesToRadians(fabricObject.angle));
+      ctx.beginPath();
+      ctx.arc(0, 0, 9, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = CANVA_PURPLE;
+      ctx.stroke();
+      ctx.strokeStyle = CANVA_PURPLE;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 4, Math.PI * 0.2, Math.PI * 1.6);
+      ctx.stroke();
+      ctx.restore();
+    },
+  });
+
+  function buildProxy(id) {
+    const layer = layers[id];
+    const proxy = new fabric.Text(layer.text, {
+      originX: 'center', originY: 'center',
+      fill: 'transparent',
+      lockUniScaling: true, lockSkewingX: true, lockSkewingY: true,
+    });
+    proxy.controls.mtr = bottomRotateControl;
+    proxy.setControlsVisibility({ ml: true, mr: true });
+    applyCanvaControlStyle(proxy);
+    fabricCanvas.add(proxy);
+    proxyById[id] = proxy;
+
+    const emBox = new fabric.Rect({
+      originX: 'center', originY: 'center', fill: 'transparent',
+      stroke: 'rgba(255,120,0,.6)', strokeDashArray: [4, 3],
+      selectable: false, evented: false, excludeFromExport: true, visible: false,
+    });
+    fabricCanvas.add(emBox);
+    emBoxById[id] = emBox;
+
+    proxy.on('mousedown', () => {
+      selectLayer(id);
+      // Fixed baseline for this gesture — proxy.scaleX is CUMULATIVE from
+      // gesture start, so layer.size must be recomputed from this fixed
+      // value every frame, never by multiplying the already-mutated
+      // layer.size again (that compounds geometrically toward 0/NaN within
+      // a few frames — the exact bug just reported: "text vanishes" on a
+      // corner drag. Same class of bug already found and fixed once this
+      // session in the real app's wave-resize code).
+      proxy._sizeBaseline = layers[id].size;
+    });
+    proxy.on('moving', () => liveUpdate(id, proxy));
+    proxy.on('scaling', opt => { proxy._activeCorner = opt?.transform?.corner; liveUpdate(id, proxy); });
+    proxy.on('rotating', () => liveUpdate(id, proxy));
+    proxy.on('modified', () => commit(id, proxy));
+
+    syncProxy(id);
+  }
+
+  function syncProxy(id) {
+    const layer = layers[id];
+    const proxy = proxyById[id];
+    const fam = FONT_FAMILIES[layer.family];
+    proxy.set({
+      text: layer.text,
+      fontSize: layer.size,
+      fontFamily: fam.stack,
+      fontWeight: layer.bold ? 700 : 400,
+      fontStyle: layer.italic ? 'italic' : 'normal',
+      scaleX: 1, scaleY: 1,
+    });
+    const box = measureTextBox(layer);
+    const { left, top } = boxTopLeft(layer, box);
+    proxy.set({
+      width: box.width,
+      height: box.height,
+      left: left + box.width / 2,
+      top: top + box.height / 2,
+      angle: layer.rotation || 0,
+    });
+    proxy.setCoords();
+
+    const emBox = emBoxById[id];
+    emBox.set({
+      width: box.width, height: box.height,
+      left: left + box.width / 2, top: top + box.height / 2,
+      angle: layer.rotation || 0,
+      visible: document.getElementById('showEmBox').checked,
+    });
+    emBox.setCoords();
+    fabricCanvas.requestRenderAll();
+  }
+
+  function isWidthHandle(proxy) {
+    return proxy._activeCorner === 'ml' || proxy._activeCorner === 'mr';
+  }
+
+  // WRITE path — same box concept, exact inverse of boxTopLeft. `live`
+  // controls whether wrapWidth/font size commit yet: previously this only
+  // happened on release (commitFontOrWrap), which is exactly why dragging a
+  // side handle didn't visually reflow the text until mouse-up — the real
+  // bug just found. Now wrapWidth updates on EVERY frame of a width-handle
+  // drag, live, same as font-size does during a corner drag.
+  function writeBack(id, proxy) {
+    const layer = layers[id];
+    const w = proxy.width * proxy.scaleX;
+    const h = proxy.height * proxy.scaleY;
+    const cx = proxy.left, cy = proxy.top;
+    const left = cx - w / 2;
+    const top = cy - h / 2;
+    if (isWidthHandle(proxy)) {
+      layer.wrapWidth = Math.max(0.1, Math.min(0.98, w / ARTBOARD_W));
+    } else if (proxy.scaleX !== 1) {
+      const baseline = proxy._sizeBaseline ?? layer.size;
+      layer.size = Math.max(8, Math.round(baseline * proxy.scaleX));
+    }
+    layer.rotation = Math.round(proxy.angle);
+    const anchor = layerAnchorFromTopLeft(layer, left, top, { width: w, height: h });
+    layer.x = anchor.x;
+    layer.y = anchor.y;
+  }
+
+  function liveUpdate(id, proxy) {
+    writeBack(id, proxy);
+    drawReal();
+    // Live-updating HEIGHT (and the vertical anchor) here too, not just on
+    // commit — width is already tracking the drag directly (that's the
+    // gesture itself), but the box's height was still frozen at whatever it
+    // was when the gesture started, so as more lines wrapped in the real
+    // text visibly grew past the bottom of the box until release (a real
+    // reported gap: "can it redraw the height in real time?"). Only during
+    // a WIDTH-handle drag — a corner (font-size) drag already gets a
+    // correctly-scaled box for free from Fabric's own uniform scaling.
+    if (isWidthHandle(proxy)) {
+      const layer = layers[id];
+      const box = measureTextBox(layer);
+      const { top } = boxTopLeft(layer, box);
+      // Keep the anchor (top) fixed and only grow/shrink from it — same
+      // anchor semantics as boxTopLeft/layerAnchorFromTopLeft everywhere
+      // else. Left/width stay under the live drag's own control.
+      proxy.set({ height: box.height, top: top + box.height / 2 });
+      proxy.setCoords();
+    }
+    fabricCanvas.requestRenderAll();
+  }
+
+  function commit(id, proxy) {
+    writeBack(id, proxy);
+    // Re-derive from committed data and re-snap the proxy exactly — proves
+    // the box lands in the SAME place after release as it did mid-drag.
+    syncProxy(id);
+    drawReal();
+    renderLayerList();
+    if (id === activeId) syncPanel();
+  }
+
+  function selectLayer(id) {
+    activeId = id;
+    fabricCanvas.setActiveObject(proxyById[id]);
+    renderLayerList();
+    syncPanel();
+  }
+
+  // ---- UI panel ----
+  const textInput = document.getElementById('textInput');
+  const sizeSlider = document.getElementById('sizeSlider');
+  const sizeVal = document.getElementById('sizeVal');
+  const familySelect = document.getElementById('familySelect');
+  const alignSelect = document.getElementById('alignSelect');
+  const showEmBox = document.getElementById('showEmBox');
+  const statusNote = document.getElementById('statusNote');
+
+  function syncPanel() {
+    const layer = layers[activeId];
+    textInput.value = layer.text;
+    sizeSlider.value = layer.size;
+    sizeVal.textContent = layer.size;
+    familySelect.value = layer.family;
+    alignSelect.value = layer.align;
+    statusNote.innerHTML = `<strong>${activeId}</strong> — x:${layer.x.toFixed(3)} y:${layer.y.toFixed(3)} rotation:${layer.rotation}° wrapWidth:${layer.wrapWidth ? layer.wrapWidth.toFixed(3) : 'auto'}`;
+  }
+
+  textInput.addEventListener('input', () => {
+    layers[activeId].text = textInput.value || ' ';
+    syncProxy(activeId);
+    drawReal();
+  });
+  sizeSlider.addEventListener('input', () => {
+    layers[activeId].size = parseInt(sizeSlider.value, 10);
+    sizeVal.textContent = layers[activeId].size;
+    syncProxy(activeId);
+    drawReal();
+  });
+  familySelect.addEventListener('change', () => {
+    layers[activeId].family = familySelect.value;
+    syncProxy(activeId);
+    drawReal();
+  });
+  alignSelect.addEventListener('change', () => {
+    layers[activeId].align = alignSelect.value;
+    syncProxy(activeId);
+    drawReal();
+  });
+  showEmBox.addEventListener('change', () => {
+    Object.values(emBoxById).forEach(b => b.set({ visible: showEmBox.checked }));
+    fabricCanvas.requestRenderAll();
+  });
+
+  function renderLayerList() {
+    const host = document.getElementById('layerList');
+    host.innerHTML = '';
+    Object.keys(layers).forEach(id => {
+      const btn = document.createElement('button');
+      btn.textContent = layers[id].text.slice(0, 24) || '(empty)';
+      btn.className = id === activeId ? 'active' : '';
+      btn.addEventListener('click', () => selectLayer(id));
+      host.appendChild(btn);
+    });
+  }
+
+  fabricCanvas.on('after:render', syncRealCanvasTransform);
+
+  // ---- Boot ----
+  document.fonts.ready.then(() => {
+    resizeFabricToContainer();
+    Object.keys(layers).forEach(buildProxy);
+    drawReal();
+    fitToView();
+    renderLayerList();
+    selectLayer('text1');
+  });
+})();
+</script>
+</body>
+</html>

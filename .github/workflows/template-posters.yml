@@ -1,0 +1,84 @@
+name: Generate template posters
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+      - main
+    paths:
+      - 'public/index.html'
+      - 'public/styles.css'
+      - 'public/visual-effects.js'
+      - 'public/template-loader.js'
+      - 'public/templates/*.json'
+      - 'public/templates/assets/**'
+      - '!public/templates/assets/scenes/**'
+      - 'scripts/capture-template-posters.mjs'
+      - 'server.js'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: template-posters-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Start TrackVis
+        run: |
+          PORT=3000 npm start &
+          echo $! > /tmp/trackvis-server.pid
+          for i in {1..60}; do
+            if curl -fsS http://127.0.0.1:3000/templates/index.json >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "TrackVis did not start in time" >&2
+          exit 1
+
+      - name: Generate posters
+        run: node scripts/capture-template-posters.mjs http://127.0.0.1:3000
+
+      - name: Commit poster updates
+        run: |
+          if [ -z "$(git status --porcelain public/templates/assets/scenes)" ]; then
+            echo "No poster changes."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/templates/assets/scenes
+          git commit -m "Update template scene posters"
+          git push
+
+      - name: Stop TrackVis
+        if: always()
+        run: |
+          if [ -f /tmp/trackvis-server.pid ]; then
+            kill "$(cat /tmp/trackvis-server.pid)" || true
+          fi

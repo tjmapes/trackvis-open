@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, follow">
+<title>TrackVis — Rail Reorg Concept</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<style>
+/* Concept-only scaffolding. Everything INSIDE .drawer-pane / .editor-rail
+   below is the real markup+classes from index.html and styles.css, unmodified
+   — .editor-rail, .editor-drawer .drawer-pane/.drawer-head/.drawer-section,
+   .motion-card(-grid), .mask-card(-grid), .icon-btn, .tv-segment/.seg-btn,
+   .sheet-handle. Only the two grid *contents* (category tiles, item tiles)
+   and the drill-down wiring (drill-down-panel.js, imported for real below,
+   not reimplemented here) are new. Bootstrap utility classes (d-flex, gap-*,
+   p-*) do the demo layout; no bespoke flexbox was written for it. */
+body { background: #f3f4f7; font-family: 'Instrument Sans', system-ui, sans-serif; }
+.demo-header p { max-width: 800px; }
+.demo-shell { border: 1px solid var(--tv-line); border-radius: var(--tv-radius-lg, 12px); overflow: hidden; box-shadow: 0 1px 2px rgba(16,18,23,.06), 0 12px 32px -16px rgba(16,18,23,.2); background: var(--tv-surface); }
+.demo-canvas-stub { flex: 1; display: flex; align-items: center; justify-content: center; background: repeating-conic-gradient(#e7e9ee 0% 25%, #f3f4f7 0% 50%) 50%/16px 16px; color: var(--tv-ink-soft); font-size: .75rem; }
+
+/* Root category tile — icon-over-label. .motion-card is icon-then-label in a
+   ROW (built for the Motion/FX pickers' short verbs); there is nothing in the
+   system today for icon-OVER-label, which reads better at this tile size with
+   longer words like "Stickers". Modifier on the real class, not a rewrite of
+   it: geometry only, still inherits motion-card's border/hover/active colors
+   and transitions verbatim. */
+.motion-card.motion-card--stacked { flex-direction: column; text-align: center; padding: .75rem .5rem; gap: .4rem; }
+.motion-card--stacked .motion-card-icon { width: 34px; height: 34px; border-radius: 50%; background: var(--tv-bg); }
+.motion-card--stacked .motion-card-icon svg { width: 17px; height: 17px; }
+
+.crumb-title { font-size: .8125rem; font-weight: 650; }
+[data-drill-view] { display: none; }
+[data-drill-view].active { display: block; }
+
+.viewport-label { font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--tv-ink-soft); margin-bottom: 10px; }
+.phone-frame { width: 380px; border: 1px solid var(--tv-line); border-radius: 20px; overflow: hidden; box-shadow: 0 1px 2px rgba(16,18,23,.06), 0 12px 32px -16px rgba(16,18,23,.2); background: var(--tv-surface); }
+
+.legend { font-size: .8rem; color: var(--tv-ink-soft); line-height: 1.55; max-width: 380px; }
+.legend h6 { font-size: .78rem; font-weight: 700; color: var(--tv-ink); text-transform: uppercase; letter-spacing: .04em; }
+.legend code { background: var(--tv-bg); padding: 0 3px; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="demo-header p-3 bg-white border-bottom">
+  <h1 class="fs-6 fw-semibold mb-1">Rail reorg concept — Elements/Graphics drill-down, built on the real design system</h1>
+  <p class="small text-body-secondary mb-0">Prototype only, not wired into the real app. The rail, drawer shell, tab strip and both grids below are real classes from <code>styles.css</code>; the drill-down behavior is <code>drill-down-panel.js</code>, imported here exactly as any real panel would import it.</p>
+</div>
+
+<div class="d-flex flex-wrap gap-4 p-4 align-items-start justify-content-center">
+
+  <div>
+    <div class="viewport-label">Desktop — .editor-rail + .editor-drawer .drawer-pane (real classes)</div>
+    <div class="demo-shell d-flex" style="height:640px">
+      <!-- RAIL — Templates moved to the top per 2026-08-20 feedback: it's the
+           biggest, whole-scene pick and the thing a blank canvas most wants
+           first, so it leads instead of sitting mid-list. -->
+      <nav class="editor-rail" style="position:static;height:100%">
+        <button type="button" class="rail-btn active" id="rTemplates" aria-expanded="true"><i data-lucide="layout-template" aria-hidden="true"></i>Templates</button>
+        <button type="button" class="rail-btn" id="rMedia"><i data-lucide="image" aria-hidden="true"></i>Media</button>
+        <button type="button" class="rail-btn" id="rShapes"><i data-lucide="shapes" aria-hidden="true"></i>Shapes</button>
+        <button type="button" class="rail-btn" id="rElements"><i data-lucide="sparkles" aria-hidden="true"></i>Elements</button>
+        <button type="button" class="rail-btn" id="rIcons"><i data-lucide="badge-check" aria-hidden="true"></i>Icons</button>
+        <button type="button" class="rail-btn" id="rText"><i data-lucide="type" aria-hidden="true"></i>Text</button>
+        <button type="button" class="rail-btn" id="rWave"><i data-lucide="audio-lines" aria-hidden="true"></i>Waveform</button>
+        <button type="button" class="rail-btn" id="rLayers"><i data-lucide="layers" aria-hidden="true"></i>Layers</button>
+        <button type="button" class="rail-btn" id="rScene"><i data-lucide="palette" aria-hidden="true"></i>Scene</button>
+      </nav>
+
+      <!-- DRAWER — real .editor-drawer > .drawer-pane > .drawer-head + .drawer-section shape -->
+      <div class="editor-drawer" style="position:static;height:100%">
+        <div class="drawer-pane">
+          <div class="drawer-head">
+            <span class="drawer-title">Elements</span>
+            <button type="button" class="drawer-close icon-btn" aria-label="Close panel"><i data-lucide="x" aria-hidden="true"></i></button>
+          </div>
+          <div class="drawer-section drawer-scroll d-flex flex-column" data-section="elements" id="elementsPanel">
+
+            <div class="tv-segment assets-tabs" role="group" aria-label="Elements type">
+              <button type="button" class="seg-btn active" data-el-tab="graphics">Graphics</button>
+              <button type="button" class="seg-btn" data-el-tab="emoji">Emoji</button>
+            </div>
+
+            <div class="assets-body flex-grow-1" id="elementsDrill">
+
+              <!-- GRAPHICS: category root. Reuses .motion-card(-grid) with the
+                   --stacked modifier above; the 2-col override already exists
+                   at styles.css "`.editor-drawer .motion-card-grid { ... !important }`"
+                   so nothing extra was needed for that part. -->
+              <div class="view active" data-drill-view="graphics-root">
+                <div class="motion-card-grid">
+                  <button type="button" class="motion-card motion-card--stacked" data-drill-goto="graphics-cat"><span class="motion-card-icon d-flex align-items-center justify-content-center"><i data-lucide="cloud" aria-hidden="true"></i></span><span>Blobs</span></button>
+                  <button type="button" class="motion-card motion-card--stacked" data-drill-goto="graphics-cat"><span class="motion-card-icon d-flex align-items-center justify-content-center"><i data-lucide="pen-tool" aria-hidden="true"></i></span><span>Doodles</span></button>
+                  <button type="button" class="motion-card motion-card--stacked" data-drill-goto="graphics-cat"><span class="motion-card-icon d-flex align-items-center justify-content-center"><i data-lucide="spline" aria-hidden="true"></i></span><span>Scribbles</span></button>
+                  <button type="button" class="motion-card motion-card--stacked" data-drill-goto="graphics-cat"><span class="motion-card-icon d-flex align-items-center justify-content-center"><i data-lucide="minus" aria-hidden="true"></i></span><span>Lines</span></button>
+                  <button type="button" class="motion-card motion-card--stacked" data-drill-goto="graphics-cat"><span class="motion-card-icon d-flex align-items-center justify-content-center"><i data-lucide="loader-circle" aria-hidden="true"></i></span><span>Loops</span></button>
+                  <button type="button" class="motion-card motion-card--stacked" data-drill-goto="graphics-cat"><span class="motion-card-icon d-flex align-items-center justify-content-center"><i data-lucide="message-square" aria-hidden="true"></i></span><span>Bubbles</span></button>
+                  <button type="button" class="motion-card motion-card--stacked" data-drill-goto="graphics-cat"><span class="motion-card-icon d-flex align-items-center justify-content-center"><i data-lucide="tag" aria-hidden="true"></i></span><span>Labels</span></button>
+                  <button type="button" class="motion-card motion-card--stacked" data-drill-goto="graphics-cat"><span class="motion-card-icon d-flex align-items-center justify-content-center"><i data-lucide="sticker" aria-hidden="true"></i></span><span>Stickers</span></button>
+                  <button type="button" class="motion-card motion-card--stacked" disabled style="opacity:.55"><span class="motion-card-icon d-flex align-items-center justify-content-center"><i data-lucide="plus" aria-hidden="true"></i></span><span>Next one you add</span></button>
+                </div>
+              </div>
+
+              <!-- GRAPHICS: drilled-into category. Reuses .mask-card(-grid) —
+                   the same icon-only square tile the Shape mask picker already
+                   uses; a Graphics item is the same shape of thing (pick one
+                   small silhouette/glyph). -->
+              <div class="view" data-drill-view="graphics-cat">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                  <button type="button" class="icon-btn" data-drill-back aria-label="Back to Graphics"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+                  <span class="crumb-title">Blobs</span>
+                </div>
+                <div class="mask-card-grid">
+                  <button type="button" class="mask-card"><span class="fs-5">🫧</span></button>
+                  <button type="button" class="mask-card"><span class="fs-5">🌀</span></button>
+                  <button type="button" class="mask-card"><span class="fs-5">🩹</span></button>
+                  <button type="button" class="mask-card"><span class="fs-5">🫐</span></button>
+                  <button type="button" class="mask-card"><span class="fs-5">🥑</span></button>
+                  <button type="button" class="mask-card"><span class="fs-5">🫙</span></button>
+                  <button type="button" class="mask-card"><span class="fs-5">🫧</span></button>
+                  <button type="button" class="mask-card"><span class="fs-5">🌀</span></button>
+                </div>
+              </div>
+
+              <!-- EMOJI: flat grid, no drill-down — one set, not categories. -->
+              <div class="view" data-drill-view="emoji">
+                <div class="mask-card-grid">
+                  <button type="button" class="mask-card"><span class="fs-5">😀</span></button>
+                  <button type="button" class="mask-card"><span class="fs-5">🔥</span></button>
+                  <button type="button" class="mask-card"><span class="fs-5">✨</span></button>
+                  <button type="button" class="mask-card"><span class="fs-5">🎧</span></button>
+                  <button type="button" class="mask-card"><span class="fs-5">🎤</span></button>
+                  <button type="button" class="mask-card"><span class="fs-5">💿</span></button>
+                  <button type="button" class="mask-card"><span class="fs-5">🎶</span></button>
+                  <button type="button" class="mask-card"><span class="fs-5">⭐️</span></button>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="demo-canvas-stub">artboard</div>
+    </div>
+  </div>
+
+  <div>
+    <div class="viewport-label">Mobile — same drawer-section markup, real .sheet-handle chrome</div>
+    <div class="phone-frame">
+      <!-- .sheet-handle/.sheet-grabber/.sheet-title/.sheet-close are the real
+           mobile bottom-sheet header classes from index.html's .controls-col.
+           The panel body below is the SAME markup block as the desktop
+           drawer-section above (copy for this static prototype; in the real
+           app it is the one DOM node the rail repositions, per
+           placeFormatControls()'s existing pattern) — same drill-down-panel.js
+           instance, same tiles, only the chrome around it changes. -->
+      <div class="sheet-handle">
+        <div class="sheet-grabber" aria-hidden="true"></div>
+        <span class="sheet-title">Elements</span>
+        <button type="button" class="sheet-close">Done</button>
+      </div>
+      <div class="drawer-section drawer-scroll d-flex flex-column p-2" data-section="elements" id="elementsPanelMobile" style="height:520px">
+        <div class="tv-segment assets-tabs" role="group" aria-label="Elements type">
+          <button type="button" class="seg-btn active" data-el-tab="graphics">Graphics</button>
+          <button type="button" class="seg-btn" data-el-tab="emoji">Emoji</button>
+        </div>
+        <div class="assets-body flex-grow-1" id="elementsDrillMobile">
+          <div class="view active" data-drill-view="graphics-root">
+            <div class="motion-card-grid" style="grid-template-columns:repeat(3,1fr) !important">
+              <button type="button" class="motion-card motion-card--stacked" data-drill-goto="graphics-cat"><span class="motion-card-icon d-flex align-items-center justify-content-center"><i data-lucide="cloud" aria-hidden="true"></i></span><span>Blobs</span></button>
+              <button type="button" class="motion-card motion-card--stacked" data-drill-goto="graphics-cat"><span class="motion-card-icon d-flex align-items-center justify-content-center"><i data-lucide="pen-tool" aria-hidden="true"></i></span><span>Doodles</span></button>
+              <button type="button" class="motion-card motion-card--stacked" data-drill-goto="graphics-cat"><span class="motion-card-icon d-flex align-items-center justify-content-center"><i data-lucide="spline" aria-hidden="true"></i></span><span>Scribbles</span></button>
+              <button type="button" class="motion-card motion-card--stacked" data-drill-goto="graphics-cat"><span class="motion-card-icon d-flex align-items-center justify-content-center"><i data-lucide="minus" aria-hidden="true"></i></span><span>Lines</span></button>
+              <button type="button" class="motion-card motion-card--stacked" data-drill-goto="graphics-cat"><span class="motion-card-icon d-flex align-items-center justify-content-center"><i data-lucide="loader-circle" aria-hidden="true"></i></span><span>Loops</span></button>
+              <button type="button" class="motion-card motion-card--stacked" data-drill-goto="graphics-cat"><span class="motion-card-icon d-flex align-items-center justify-content-center"><i data-lucide="sticker" aria-hidden="true"></i></span><span>Stickers</span></button>
+            </div>
+          </div>
+          <div class="view" data-drill-view="graphics-cat">
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <button type="button" class="icon-btn" data-drill-back aria-label="Back to Graphics"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+              <span class="crumb-title">Blobs</span>
+            </div>
+            <div class="mask-card-grid" style="grid-template-columns:repeat(5,1fr)">
+              <button type="button" class="mask-card"><span class="fs-5">🫧</span></button>
+              <button type="button" class="mask-card"><span class="fs-5">🌀</span></button>
+              <button type="button" class="mask-card"><span class="fs-5">🩹</span></button>
+              <button type="button" class="mask-card"><span class="fs-5">🫐</span></button>
+              <button type="button" class="mask-card"><span class="fs-5">🥑</span></button>
+            </div>
+          </div>
+          <div class="view" data-drill-view="emoji">
+            <div class="mask-card-grid" style="grid-template-columns:repeat(5,1fr)">
+              <button type="button" class="mask-card"><span class="fs-5">😀</span></button>
+              <button type="button" class="mask-card"><span class="fs-5">🔥</span></button>
+              <button type="button" class="mask-card"><span class="fs-5">✨</span></button>
+              <button type="button" class="mask-card"><span class="fs-5">🎧</span></button>
+              <button type="button" class="mask-card"><span class="fs-5">🎤</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-3 p-3 legend bg-white border rounded-3">
+      <h6 class="mb-2">Mobile translation — what's real vs. assumed</h6>
+      <p class="mb-0"><code>mobile-editor.js</code>'s Tier-1 action bar already opens a Tier-2 focused panel in this exact <code>.sheet-handle</code> shell for every other panel, so the sheet chrome above is not new. What's <b>not</b> verified: whether <code>drill-down-panel.js</code>'s click delegation and the 3-col tile density read right on a real 375px viewport, or fight with the sheet's own drag-to-dismiss gesture on the grabber. <code>project_mobile_editor_tabled</code> — mobile perf work is tabled 3 times already for reasons unrelated to this panel; this mock doesn't clear that, it just avoids adding a 4th mobile-specific problem on top.</p>
+    </div>
+  </div>
+
+  <div class="legend p-3 bg-white border rounded-3">
+    <h6>Reused as-is, zero new CSS</h6>
+    <ul class="ps-3">
+      <li><code>.editor-rail</code> / <code>.rail-btn</code> — rail</li>
+      <li><code>.editor-drawer .drawer-pane</code> / <code>.drawer-head</code> / <code>.drawer-section</code> — panel shell</li>
+      <li><code>.tv-segment</code> / <code>.seg-btn</code> (as <code>.assets-tabs</code>) — Graphics/Emoji switch</li>
+      <li><code>.mask-card</code> / <code>.mask-card-grid</code> — leaf item tiles (same shape as the Shape mask picker)</li>
+      <li><code>.icon-btn</code> — back button, close button</li>
+      <li><code>.sheet-handle</code> family — mobile sheet chrome</li>
+    </ul>
+    <h6>New, and why</h6>
+    <ul class="ps-3">
+      <li><code>drill-down-panel.js</code> — generic view-stack controller (goto/back/reset), zero DOM assumptions beyond the <code>data-drill-*</code> contract. One module, importable by this panel, Shapes' category grid, and Stage D's settings drill-down later — the reusability the ask was for.</li>
+      <li><code>.motion-card--stacked</code> — <code>.motion-card</code> is row-layout (icon beside label); nothing in the system stacks icon-over-label in a tile. One modifier class on the real component, not a new one.</li>
+    </ul>
+    <h6>Confidence</h6>
+    <p class="mb-0">High on the desktop shell and the reuse mapping — every class above is read from <code>styles.css</code>/<code>index.html</code> in this session, not assumed, and the drill-down module is genuinely wired and click-tested here, not just drawn. Lower on mobile: the phone frame is a static mock, not resized/tested in a real viewport, and this codebase has tabled the mobile editor three times over perf, not layout — so "looks right at 380px" here is not the same claim as "works on a phone."</p>
+  </div>
+
+</div>
+
+<script type="module">
+  import { initDrillDown } from '/drill-down-panel.js';
+
+  lucide.createIcons({ attrs: { 'stroke-width': 2 } });
+
+  function wirePanel(drillRootId, tabSelector) {
+    const root = document.getElementById(drillRootId);
+    const controller = initDrillDown(root);
+    document.querySelectorAll(tabSelector).forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll(tabSelector).forEach(b => b.classList.toggle('active', b === btn));
+        controller.reset();
+        controller.goto(btn.dataset.elTab === 'graphics' ? 'graphics-root' : 'emoji');
+      });
+    });
+  }
+  wirePanel('elementsDrill', '#elementsPanel [data-el-tab]');
+  wirePanel('elementsDrillMobile', '#elementsPanelMobile [data-el-tab]');
+
+  document.querySelectorAll('.editor-rail .rail-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.editor-rail .rail-btn').forEach(b => { b.classList.toggle('active', b === btn); b.setAttribute('aria-expanded', String(b === btn)); });
+    });
+  });
+</script>
+</body>
+</html>

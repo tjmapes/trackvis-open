@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, follow">
+<title>TrackVis — Panel Nav Concept</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Concept-only scaffolding — not part of the real app's CSS. Everything inside
+   .settings-card below uses real classes from styles.css unmodified, so this
+   is a fair test of how the real components look/behave in a drill-down shell. */
+body { background: #f3f4f7; font-family: 'Instrument Sans', system-ui, sans-serif; }
+.demo-header { padding: 14px 20px; background: #fff; border-bottom: 1px solid var(--tv-line); }
+.demo-header h1 { font-size: .95rem; font-weight: 600; margin: 0; }
+.demo-header p { font-size: .75rem; color: var(--tv-ink-soft); margin: 2px 0 0; }
+.demo-layout { display: flex; justify-content: center; gap: 24px; padding: 32px; }
+.demo-preview { width: 320px; flex-shrink: 0; }
+.demo-preview img { width: 100%; border-radius: 12px; box-shadow: 0 1px 2px rgba(16,18,23,.06), 0 12px 32px -16px rgba(16,18,23,.2); }
+.demo-toggle { margin-top: 14px; display: flex; gap: 8px; }
+.demo-toggle button { flex: 1; font-size: .78rem; padding: 8px; border-radius: var(--tv-radius-md); border: 1px solid var(--tv-line-strong); background: #fff; cursor: pointer; }
+.demo-toggle button.active { background: var(--tv-ink); color: #fff; border-color: var(--tv-ink); }
+
+/* The panel shell — sized/bordered like the real right-hand settings column */
+.settings-card {
+  width: 360px; flex-shrink: 0; background: #fff; border: 1px solid var(--tv-line);
+  border-radius: var(--tv-radius-lg, 12px); overflow: hidden;
+}
+.settings-card-inner { padding: 16px 18px; max-height: 640px; overflow-y: auto; }
+.panel-title { font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--tv-ink-soft); padding: 14px 18px 0; }
+
+/* Sub-panel header: back arrow + title. No X here — see note below on why. */
+.subpanel-header { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+.subpanel-header .back-btn {
+  border: none; background: transparent; color: var(--tv-ink-soft); font-size: 1.1rem;
+  width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--tv-radius-xs); cursor: pointer;
+}
+.subpanel-header .back-btn:hover { background: var(--tv-bg); color: var(--tv-ink); }
+.subpanel-header h6 { flex: 1; margin: 0; font-size: .92rem; font-weight: 600; color: var(--tv-ink); }
+
+.tv-row-sub { display: block; font-size: .74rem; color: var(--tv-ink-soft); margin-top: 2px; }
+.view { display: none; }
+.view.active { display: block; }
+</style>
+</head>
+<body>
+
+<div class="demo-header">
+  <h1>Panel Nav Concept — drill-down vs. flat tabs</h1>
+  <p>Prototype only, not wired into the real app. Every control below uses the real <code>styles.css</code> classes (<code>.tv-row</code>, <code>.settings-group</code>, <code>.slider-row</code>, <code>.tv-segment</code>, <code>.color-picker-btn</code>, <code>.form-check.form-switch</code>) — same visual system as the editor, different navigation shell.</p>
+</div>
+
+<div class="demo-layout">
+  <div class="demo-preview">
+    <img src="https://images.pexels.com/photos/1029604/pexels-photo-1029604.jpeg?auto=compress&w=640" alt="preview placeholder">
+    <div class="demo-toggle">
+      <button type="button" class="active" data-shell="drilldown">Drill-down (new)</button>
+      <button type="button" data-shell="flat">Flat tabs (current)</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════ DRILL-DOWN SHELL ══════════════════════ -->
+  <div class="settings-card" id="drilldownShell">
+    <div class="panel-title">Photo / Video</div>
+    <div class="settings-card-inner">
+
+      <!-- ROOT VIEW -->
+      <div class="view active" id="view-root">
+        <div class="settings-group">
+          <label class="header-upload mb-2">
+            <span class="upload-label d-flex align-items-center gap-2 fw-medium">
+              <i class="bi bi-image text-muted" aria-hidden="true"></i>
+              <span class="upload-label-text">IMG_2642 - seal safari.jpeg</span>
+            </span>
+          </label>
+          <div class="tv-segment mb-3" role="group" style="max-width:180px">
+            <button class="seg-btn" data-img-fit="cover">Full</button>
+            <button class="seg-btn active" data-img-fit="inset">Inset</button>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <div class="slider-row mb-2">
+            <span class="text-muted small">Opacity</span>
+            <input type="range" class="form-range" min="0.05" max="1" step="0.01" value="1">
+            <span class="slider-value">100%</span>
+          </div>
+          <div class="settings-section-label mt-3">Blend</div>
+          <div class="motion-card-grid" style="grid-template-columns:repeat(3,1fr)">
+            <button class="motion-card active" type="button"><i class="bi bi-square" aria-hidden="true"></i><span>Normal</span></button>
+            <button class="motion-card" type="button"><i class="bi bi-brightness-high" aria-hidden="true"></i><span>Screen</span></button>
+            <button class="motion-card" type="button"><i class="bi bi-moon" aria-hidden="true"></i><span>Multiply</span></button>
+          </div>
+          <div class="slider-row mb-2 mt-3">
+            <span class="text-muted small">Rotate</span>
+            <input type="range" class="form-range" min="-180" max="180" value="0">
+            <span class="slider-value">0°</span>
+          </div>
+          <div class="slider-row mb-2">
+            <span class="text-muted small">Radius</span>
+            <input type="range" class="form-range" min="0" max="200" value="87">
+            <span class="slider-value">87px</span>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <button type="button" class="tv-row" data-goto="background">
+            <span class="tv-row-ic"><i class="bi bi-image" aria-hidden="true"></i></span>
+            <span class="flex-grow-1">
+              Background
+              <span class="tv-row-sub">Inset · 79% · Photo fill background</span>
+            </span>
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="tv-row" data-goto="adjust">
+            <span class="tv-row-ic"><i class="bi bi-sliders" aria-hidden="true"></i></span>
+            <span class="flex-grow-1">
+              Adjust
+              <span class="tv-row-sub">Exposure -8, Contrast 100%</span>
+            </span>
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="tv-row" data-goto="motion">
+            <span class="tv-row-ic"><i class="bi bi-magic" aria-hidden="true"></i></span>
+            <span class="flex-grow-1">
+              Motion
+              <span class="tv-row-sub">Fade up</span>
+            </span>
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="tv-row" data-goto="fx">
+            <span class="tv-row-ic"><i class="bi bi-stars" aria-hidden="true"></i></span>
+            <span class="flex-grow-1">
+              FX
+              <span class="tv-row-sub">Off</span>
+            </span>
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="tv-row" data-goto="border">
+            <span class="tv-row-ic"><i class="bi bi-square" aria-hidden="true"></i></span>
+            <span class="flex-grow-1">
+              Border
+              <span class="tv-row-sub">Solid · 14px · Gradient</span>
+            </span>
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="tv-row" data-goto="shadow">
+            <span class="tv-row-ic"><i class="bi bi-circle-half" aria-hidden="true"></i></span>
+            <span class="flex-grow-1">
+              Shadow
+              <span class="tv-row-sub">Off</span>
+            </span>
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- SUB: Background -->
+      <div class="view" id="view-background">
+        <div class="subpanel-header">
+          <button type="button" class="back-btn" data-back><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+          <h6>Background</h6>
+        </div>
+        <div class="settings-group">
+          <div class="slider-row mb-2">
+            <span class="text-muted small">Inset</span>
+            <input type="range" class="form-range" min="0.05" max="2" step="0.01" value="0.79">
+            <span class="slider-value">79%</span>
+          </div>
+          <div class="settings-section-label mt-3">Inset background</div>
+          <div class="tv-segment w-100 mb-3" role="group">
+            <button type="button" class="seg-btn">Color</button>
+            <button type="button" class="seg-btn active">Photo fill</button>
+            <button type="button" class="seg-btn">None</button>
+          </div>
+          <div class="slider-row mb-2">
+            <span class="text-muted small">Opacity</span>
+            <input type="range" class="form-range" min="0.1" max="1" step="0.01" value="0.55">
+            <span class="slider-value">55%</span>
+          </div>
+          <div class="settings-section-label mt-3">Inset BG grade</div>
+          <div class="slider-row mb-2">
+            <span class="text-muted small">Exposure</span>
+            <input type="range" class="form-range grade-exposure" min="-60" max="60" value="-52">
+            <span class="slider-value">-52</span>
+          </div>
+          <div class="slider-row mb-2">
+            <span class="text-muted small">Contrast</span>
+            <input type="range" class="form-range grade-contrast" min="50" max="150" value="99">
+            <span class="slider-value">99%</span>
+          </div>
+          <div class="slider-row mb-2">
+            <span class="text-muted small">Saturate</span>
+            <input type="range" class="form-range grade-saturation" min="0" max="200" value="99">
+            <span class="slider-value">99%</span>
+          </div>
+          <div class="slider-row mb-2">
+            <span class="text-muted small">Warmth</span>
+            <input type="range" class="form-range grade-warmth" min="-50" max="50" value="0">
+            <span class="slider-value">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB: Adjust -->
+      <div class="view" id="view-adjust">
+        <div class="subpanel-header">
+          <button type="button" class="back-btn" data-back><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+          <h6>Adjust</h6>
+        </div>
+        <div class="settings-group">
+          <div class="slider-row mb-2"><span class="text-muted small">Exposure</span><input type="range" class="form-range grade-exposure" min="-60" max="60" value="-8"><span class="slider-value">-8</span></div>
+          <div class="slider-row mb-2"><span class="text-muted small">Brightness</span><input type="range" class="form-range grade-brightness" min="50" max="150" value="93"><span class="slider-value">93%</span></div>
+          <div class="slider-row mb-2"><span class="text-muted small">Contrast</span><input type="range" class="form-range grade-contrast" min="50" max="150" value="100"><span class="slider-value">100%</span></div>
+          <div class="slider-row mb-2"><span class="text-muted small">Saturate</span><input type="range" class="form-range grade-saturation" min="0" max="200" value="92"><span class="slider-value">92%</span></div>
+          <div class="slider-row mb-2"><span class="text-muted small">Warmth</span><input type="range" class="form-range grade-warmth" min="-50" max="50" value="0"><span class="slider-value">0</span></div>
+        </div>
+      </div>
+
+      <!-- SUB: Motion -->
+      <div class="view" id="view-motion">
+        <div class="subpanel-header">
+          <button type="button" class="back-btn" data-back><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+          <h6>Motion</h6>
+        </div>
+        <div class="settings-group">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <label class="small mb-0 settings-section-label">Intro animation</label>
+            <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" role="switch" checked></div>
+          </div>
+          <div class="motion-card-grid" style="grid-template-columns:repeat(3,1fr)">
+            <button class="motion-card" type="button"><i class="bi bi-square" aria-hidden="true"></i><span>Fade</span></button>
+            <button class="motion-card active" type="button"><i class="bi bi-arrow-up" aria-hidden="true"></i><span>Fade up</span></button>
+            <button class="motion-card" type="button"><i class="bi bi-arrow-down" aria-hidden="true"></i><span>Fade down</span></button>
+          </div>
+        </div>
+        <div class="settings-group">
+          <div class="settings-section-label">Loop motion</div>
+          <div class="motion-card-grid" style="grid-template-columns:repeat(3,1fr)">
+            <button class="motion-card active" type="button"><i class="bi bi-slash-circle" aria-hidden="true"></i><span>Off</span></button>
+            <button class="motion-card" type="button"><i class="bi bi-arrows-move" aria-hidden="true"></i><span>Drift</span></button>
+            <button class="motion-card" type="button"><i class="bi bi-arrow-repeat" aria-hidden="true"></i><span>Pulse</span></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB: FX -->
+      <div class="view" id="view-fx">
+        <div class="subpanel-header">
+          <button type="button" class="back-btn" data-back><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+          <h6>FX</h6>
+        </div>
+        <div class="settings-group">
+          <div class="motion-card-grid" style="grid-template-columns:repeat(3,1fr)">
+            <button class="motion-card active" type="button"><i class="bi bi-slash-circle" aria-hidden="true"></i><span>Off</span></button>
+            <button class="motion-card" type="button"><i class="bi bi-lightning" aria-hidden="true"></i><span>Glitch</span></button>
+            <button class="motion-card" type="button"><i class="bi bi-camera-video" aria-hidden="true"></i><span>VHS</span></button>
+            <button class="motion-card" type="button"><i class="bi bi-rainbow" aria-hidden="true"></i><span>Rainbow</span></button>
+            <button class="motion-card" type="button"><i class="bi bi-grid-3x3" aria-hidden="true"></i><span>Halftone</span></button>
+            <button class="motion-card" type="button"><i class="bi bi-badge-tm" aria-hidden="true"></i><span>Duotone</span></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB: Border -->
+      <div class="view" id="view-border">
+        <div class="subpanel-header">
+          <button type="button" class="back-btn" data-back><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+          <h6>Border</h6>
+        </div>
+        <div class="settings-group">
+          <div class="slider-row mb-2">
+            <span class="text-muted small">Width</span>
+            <input type="range" class="form-range" min="1" max="60" value="14">
+            <span class="slider-value">14px</span>
+          </div>
+          <div class="tv-segment w-100 mb-2" role="group">
+            <button type="button" class="seg-btn active">Solid</button>
+            <button type="button" class="seg-btn">Dashed</button>
+            <button type="button" class="seg-btn">Dotted</button>
+          </div>
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <button type="button" class="color-picker-btn" style="background:#cb7cc8" title="Pick border color"></button>
+            <span class="text-muted small">Color</span>
+            <div class="form-check form-switch mb-0 ms-auto"><input class="form-check-input" type="checkbox" role="switch" checked></div>
+            <span class="text-muted small">Gradient</span>
+          </div>
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <button type="button" class="color-picker-btn" style="background:#000000" title="Pick second gradient color"></button>
+            <span class="text-muted small">Second color</span>
+          </div>
+          <div class="slider-row mb-2">
+            <span class="text-muted small">Angle</span>
+            <input type="range" class="form-range" min="0" max="360" value="0">
+            <span class="slider-value">0°</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB: Shadow -->
+      <div class="view" id="view-shadow">
+        <div class="subpanel-header">
+          <button type="button" class="back-btn" data-back><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+          <h6>Shadow</h6>
+        </div>
+        <div class="settings-group">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="text-muted small">Enabled</span>
+            <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" role="switch"></div>
+          </div>
+          <div class="slider-row mb-2"><span class="text-muted small">Blur</span><input type="range" class="form-range" min="0" max="100" value="24"><span class="slider-value">24px</span></div>
+          <div class="slider-row mb-2"><span class="text-muted small">Offset</span><input type="range" class="form-range" min="0" max="60" value="10"><span class="slider-value">10px</span></div>
+          <div class="slider-row mb-2"><span class="text-muted small">Opacity</span><input type="range" class="form-range" min="0" max="1" step="0.01" value="0.45"><span class="slider-value">45%</span></div>
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <button type="button" class="color-picker-btn" style="background:#000000" title="Pick shadow color"></button>
+            <span class="text-muted small">Color</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══════════════════════ FLAT-TABS SHELL (today's real pattern, for comparison) ══════════════════════ -->
+  <div class="settings-card" id="flatShell" style="display:none">
+    <div class="panel-title">Photo / Video</div>
+    <div class="settings-card-inner">
+      <div class="tv-tabs">
+        <button class="tab-btn active" data-flat-tab="bg">Layout</button>
+        <button class="tab-btn" data-flat-tab="adjust">Adjust</button>
+        <button class="tab-btn" data-flat-tab="motion">Motion</button>
+        <button class="tab-btn" data-flat-tab="fx">FX</button>
+      </div>
+      <div class="settings-tab-pane" data-flat-pane="bg">
+        <p class="text-muted small mt-3">(Same content as today's real "Layout" tab — Background/Full-Inset/Opacity/Blend/Frame/Border/Shadow all stacked in one scroll, per the earlier screenshots in this session.)</p>
+      </div>
+      <div class="settings-tab-pane" data-flat-pane="adjust" hidden>
+        <p class="text-muted small mt-3">(Adjust sliders, same as the drill-down Adjust sub-panel.)</p>
+      </div>
+      <div class="settings-tab-pane" data-flat-pane="motion" hidden>
+        <p class="text-muted small mt-3">(Motion controls, same as the drill-down Motion sub-panel.)</p>
+      </div>
+      <div class="settings-tab-pane" data-flat-pane="fx" hidden>
+        <p class="text-muted small mt-3">(FX grid, same as the drill-down FX sub-panel.)</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function showView(id) {
+  document.querySelectorAll('#drilldownShell .view').forEach(v => v.classList.toggle('active', v.id === 'view-' + id));
+}
+document.querySelectorAll('[data-goto]').forEach(el => {
+  el.addEventListener('click', () => showView(el.dataset.goto));
+});
+document.querySelectorAll('[data-back]').forEach(el => {
+  el.addEventListener('click', () => showView('root'));
+});
+
+// Toggle-driven reveal, same pattern as the real Border/Shadow fields
+document.querySelectorAll('.form-check-input[role="switch"]').forEach(sw => {
+  sw.addEventListener('change', () => { /* visual only in this concept */ });
+});
+
+// Slider value badges (rough live update, concept only — not tied to real state)
+document.querySelectorAll('input[type=range]').forEach(el => {
+  el.addEventListener('input', () => {
+    const badge = el.parentElement.querySelector('.slider-value');
+    if (badge) badge.textContent = el.value;
+  });
+});
+
+// Comparison toggle between the two shells
+document.querySelectorAll('.demo-toggle button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.demo-toggle button').forEach(b => b.classList.toggle('active', b === btn));
+    const drilldown = btn.dataset.shell === 'drilldown';
+    document.getElementById('drilldownShell').style.display = drilldown ? '' : 'none';
+    document.getElementById('flatShell').style.display = drilldown ? 'none' : '';
+  });
+});
+document.querySelectorAll('[data-flat-tab]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-flat-tab]').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('[data-flat-pane]').forEach(p => p.hidden = p.dataset.flatPane !== btn.dataset.flatTab);
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, follow">
+<title>TrackVis — Scrapbook Style Test</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #fff; color: #16181d; font-family: 'Instrument Sans', system-ui, sans-serif; }
+header { padding: 16px 24px; background: #fff; border-bottom: 1px solid #e8e9ee; }
+header h1 { font-size: 1rem; font-weight: 600; }
+header p { font-size: .75rem; color: #5b606b; margin-top: 2px; }
+.layout { display: flex; height: calc(100vh - 56px); }
+.sidebar { width: 280px; flex-shrink: 0; background: #f6f7f9; border-right: 1px solid #e8e9ee; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.canvas-area { flex: 1; display: flex; align-items: center; justify-content: center; background: #fff; }
+canvas { border-radius: 8px; box-shadow: 0 1px 2px rgba(16,18,23,.04), 0 12px 32px -16px rgba(16,18,23,.18); }
+.section-label { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #5b606b; margin-bottom: 5px; display: flex; align-items: center; justify-content: space-between; }
+.seg { display: flex; gap: 3px; background: #fff; border: 1px solid #d9dbe2; border-radius: 7px; padding: 3px; }
+.seg-btn { flex: 1; border: none; background: transparent; color: #5b606b; padding: 5px 4px; border-radius: 5px; font-size: .72rem; font-weight: 600; cursor: pointer; transition: all .12s; white-space: nowrap; }
+.seg-btn.active { background: #16181d; color: #fff; }
+.control-row { display: flex; flex-direction: column; gap: 3px; }
+.control-row label { font-size: .72rem; color: #5b606b; display: flex; justify-content: space-between; }
+input[type=range] { width: 100%; accent-color: #693bff; }
+textarea { width: 100%; background: #fff; border: 1px solid #d9dbe2; color: #16181d; padding: 7px 9px; border-radius: 6px; font-size: .85rem; outline: none; resize: vertical; min-height: 40px; font-family: inherit; }
+textarea:focus { border-color: #693bff; }
+select { width: 100%; background: #fff; border: 1px solid #d9dbe2; color: #16181d; padding: 6px 8px; border-radius: 6px; font-size: .82rem; outline: none; cursor: pointer; }
+.divider { border: none; border-top: 1px solid #e8e9ee; margin: 2px 0; }
+.color-row { display: flex; gap: 8px; }
+.color-row .control-row { flex: 1; }
+input[type=color] { width: 100%; height: 30px; border: 1px solid #d9dbe2; border-radius: 6px; cursor: pointer; background: none; }
+.toggle-row { display: flex; align-items: center; justify-content: space-between; }
+.toggle-row label { font-size: .72rem; color: #16181d; font-weight: 600; }
+.switch { position: relative; width: 34px; height: 19px; flex-shrink: 0; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch .track { position: absolute; inset: 0; background: #d9dbe2; border-radius: 999px; transition: background .15s; cursor: pointer; }
+.switch .track::after { content: ''; position: absolute; width: 15px; height: 15px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: transform .15s; box-shadow: 0 1px 2px rgba(16,18,23,.2); }
+.switch input:checked + .track { background: #693bff; }
+.switch input:checked + .track::after { transform: translateX(15px); }
+.upload-btn { background: #fff; border: 1px dashed #d9dbe2; color: #5b606b; padding: 10px; border-radius: 7px; font-size: .78rem; cursor: pointer; text-align: center; transition: border-color .12s, color .12s; }
+.upload-btn:hover { border-color: #693bff; color: #16181d; }
+.fieldset { display: flex; flex-direction: column; gap: 8px; }
+.fieldset.disabled { opacity: .4; pointer-events: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Scrapbook Style Test</h1>
+  <p>Image border/shadow/radius + text stroke/pill — gate before main integration</p>
+</header>
+
+<div class="layout">
+  <div class="sidebar">
+
+    <div>
+      <div class="section-label">Photo</div>
+      <label class="upload-btn" for="imgInput">Click to upload an image (or keep placeholder)</label>
+      <input type="file" id="imgInput" accept="image/*" hidden>
+    </div>
+
+    <div class="control-row">
+      <label>Scene background</label>
+      <input type="color" id="sceneBgColor" value="#e8e6e1">
+    </div>
+
+    <hr class="divider">
+
+    <div class="toggle-row">
+      <label>Border</label>
+      <label class="switch"><input type="checkbox" id="borderOn" checked><span class="track"></span></label>
+    </div>
+    <div class="fieldset" id="borderFields">
+      <div class="control-row">
+        <label>Width <span id="borderWidthLabel">14px</span></label>
+        <input type="range" id="borderWidth" min="0" max="40" step="1" value="14">
+      </div>
+      <div class="control-row">
+        <label>Corner radius <span id="imgRadiusLabel">0px</span></label>
+        <input type="range" id="imgRadius" min="0" max="170" step="1" value="0">
+        <span style="font-size:.68rem;color:#5b606b">170 = full circle (card is 340px)</span>
+      </div>
+      <div class="control-row">
+        <label>Color</label>
+        <input type="color" id="borderColor" value="#ffffff">
+      </div>
+    </div>
+
+    <hr class="divider">
+
+    <div class="toggle-row">
+      <label>Shadow</label>
+      <label class="switch"><input type="checkbox" id="shadowOn" checked><span class="track"></span></label>
+    </div>
+    <div class="fieldset" id="shadowFields">
+      <div class="control-row">
+        <label>Blur <span id="shadowBlurLabel">24px</span></label>
+        <input type="range" id="shadowBlur" min="0" max="80" step="2" value="24">
+      </div>
+      <div class="control-row">
+        <label>Offset Y <span id="shadowOffsetLabel">10px</span></label>
+        <input type="range" id="shadowOffset" min="0" max="40" step="1" value="10">
+      </div>
+      <div class="control-row">
+        <label>Opacity <span id="shadowOpacityLabel">45%</span></label>
+        <input type="range" id="shadowOpacity" min="0" max="100" step="5" value="45">
+      </div>
+    </div>
+
+    <div class="control-row">
+      <label>Tilt <span id="tiltLabel">-4°</span></label>
+      <input type="range" id="tilt" min="-20" max="20" step="1" value="-4">
+    </div>
+
+    <hr class="divider">
+
+    <div>
+      <div class="section-label">Caption text</div>
+      <textarea id="textInput" rows="1">your artist</textarea>
+    </div>
+
+    <div class="control-row">
+      <label>Font size <span id="textSizeLabel">44</span></label>
+      <input type="range" id="textSize" min="18" max="90" step="2" value="44">
+    </div>
+
+    <div class="color-row">
+      <div class="control-row">
+        <label>Fill</label>
+        <input type="color" id="textFillColor" value="#ffffff">
+      </div>
+      <div class="control-row">
+        <label>Stroke</label>
+        <input type="color" id="textStrokeColor" value="#16181d">
+      </div>
+    </div>
+
+    <div class="toggle-row">
+      <label>Text stroke</label>
+      <label class="switch"><input type="checkbox" id="textStrokeOn" checked><span class="track"></span></label>
+    </div>
+    <div class="fieldset" id="textStrokeFields">
+      <div class="control-row">
+        <label>Width <span id="textStrokeWidthLabel">6px</span></label>
+        <input type="range" id="textStrokeWidth" min="1" max="40" step="1" value="6">
+      </div>
+      <div class="toggle-row">
+        <label style="font-size:.72rem">Background match stroke color</label>
+        <label class="switch"><input type="checkbox" id="textStrokeFillMode" checked><span class="track"></span></label>
+      </div>
+      <span style="font-size:.68rem;color:#5b606b">Fills in behind the letterform instead of outlining each glyph — avoids the "hole in the O" gap that plain outline strokes get at large widths on tight counters (o, e, a).</span>
+    </div>
+
+    <hr class="divider">
+
+    <div class="toggle-row">
+      <label>Text pill</label>
+      <label class="switch"><input type="checkbox" id="pillOn"><span class="track"></span></label>
+    </div>
+    <div class="fieldset disabled" id="pillFields">
+      <div class="control-row">
+        <label>Radius <span id="pillRadiusLabel">0px</span></label>
+        <input type="range" id="pillRadius" min="0" max="60" step="1" value="0">
+      </div>
+      <div class="control-row">
+        <label>Padding left/right <span id="pillPaddingXLabel">14px</span></label>
+        <input type="range" id="pillPaddingX" min="0" max="60" step="1" value="14">
+      </div>
+      <div class="control-row">
+        <label>Padding top/bottom <span id="pillPaddingYLabel">8px</span></label>
+        <input type="range" id="pillPaddingY" min="0" max="60" step="1" value="8">
+      </div>
+      <div class="control-row">
+        <label>Color</label>
+        <input type="color" id="pillColor" value="#000000">
+      </div>
+      <div class="control-row">
+        <label>Opacity <span id="pillOpacityLabel">70%</span></label>
+        <input type="range" id="pillOpacity" min="0" max="100" step="5" value="70">
+      </div>
+    </div>
+
+  </div>
+
+  <div class="canvas-area">
+    <canvas id="c" width="540" height="720"></canvas>
+  </div>
+</div>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600;700&family=Space+Mono:wght@700&display=swap">
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+let photoImg = null;
+
+// ── Placeholder image (drawn if nothing uploaded) ──────────────────────────
+function drawPlaceholder(targetCtx, w, h) {
+  const g = targetCtx.createLinearGradient(0, 0, w, h);
+  g.addColorStop(0, '#4a3aff');
+  g.addColorStop(1, '#ff3a8c');
+  targetCtx.fillStyle = g;
+  targetCtx.fillRect(0, 0, w, h);
+  targetCtx.fillStyle = 'rgba(255,255,255,.25)';
+  targetCtx.font = '600 15px "Instrument Sans"';
+  targetCtx.textAlign = 'center';
+  targetCtx.fillText('upload an image', w / 2, h / 2);
+}
+
+// ── Rounded rect path helper ────────────────────────────────────────────────
+function roundedRectPath(rc, x, y, w, h, r) {
+  const rad = Math.max(0, Math.min(r, w / 2, h / 2));
+  rc.beginPath();
+  rc.moveTo(x + rad, y);
+  rc.arcTo(x + w, y, x + w, y + h, rad);
+  rc.arcTo(x + w, y + h, x, y + h, rad);
+  rc.arcTo(x, y + h, x, y, rad);
+  rc.arcTo(x, y, x + w, y, rad);
+  rc.closePath();
+}
+
+function hexToRgba(hex, alpha) {
+  const n = parseInt(hex.replace('#', ''), 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+// ── Config ──────────────────────────────────────────────────────────────────
+function getConfig() {
+  return {
+    sceneBgColor: document.getElementById('sceneBgColor').value,
+    borderOn: document.getElementById('borderOn').checked,
+    borderWidth: parseInt(document.getElementById('borderWidth').value),
+    imgRadius: parseInt(document.getElementById('imgRadius').value),
+    borderColor: document.getElementById('borderColor').value,
+
+    shadowOn: document.getElementById('shadowOn').checked,
+    shadowBlur: parseInt(document.getElementById('shadowBlur').value),
+    shadowOffset: parseInt(document.getElementById('shadowOffset').value),
+    shadowOpacity: parseInt(document.getElementById('shadowOpacity').value) / 100,
+
+    tilt: parseInt(document.getElementById('tilt').value),
+
+    text: document.getElementById('textInput').value || 'your artist',
+    textSize: parseInt(document.getElementById('textSize').value),
+    textFillColor: document.getElementById('textFillColor').value,
+    textStrokeColor: document.getElementById('textStrokeColor').value,
+    textStrokeOn: document.getElementById('textStrokeOn').checked,
+    textStrokeWidth: parseInt(document.getElementById('textStrokeWidth').value),
+    textStrokeFillMode: document.getElementById('textStrokeFillMode').checked,
+
+    pillOn: document.getElementById('pillOn').checked,
+    pillRadius: parseInt(document.getElementById('pillRadius').value),
+    pillPaddingX: parseInt(document.getElementById('pillPaddingX').value),
+    pillPaddingY: parseInt(document.getElementById('pillPaddingY').value),
+    pillColor: document.getElementById('pillColor').value,
+    pillOpacity: parseInt(document.getElementById('pillOpacity').value) / 100,
+  };
+}
+
+// ── Render ──────────────────────────────────────────────────────────────────
+function render() {
+  const cfg = getConfig();
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = cfg.sceneBgColor;
+  ctx.fillRect(0, 0, W, H);
+
+  // ── Photo card (border / shadow / radius / tilt) ──
+  const cardW = 340, cardH = 340;
+  const cx = W / 2, cy = H / 2 - 60;
+  const bw = cfg.borderOn ? cfg.borderWidth : 0;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(cfg.tilt * Math.PI / 180);
+
+  if (cfg.shadowOn) {
+    ctx.save();
+    ctx.shadowColor = hexToRgba('#000000', cfg.shadowOpacity);
+    ctx.shadowBlur = cfg.shadowBlur;
+    ctx.shadowOffsetY = cfg.shadowOffset;
+    ctx.fillStyle = cfg.borderOn ? cfg.borderColor : '#000';
+    roundedRectPath(ctx, -cardW / 2 - bw, -cardH / 2 - bw, cardW + bw * 2, cardH + bw * 2, cfg.imgRadius + bw);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  if (cfg.borderOn) {
+    ctx.fillStyle = cfg.borderColor;
+    roundedRectPath(ctx, -cardW / 2 - bw, -cardH / 2 - bw, cardW + bw * 2, cardH + bw * 2, cfg.imgRadius + bw);
+    ctx.fill();
+  }
+
+  ctx.save();
+  roundedRectPath(ctx, -cardW / 2, -cardH / 2, cardW, cardH, cfg.imgRadius);
+  ctx.clip();
+  if (photoImg) {
+    // cover-fit
+    const ir = photoImg.width / photoImg.height, cr = cardW / cardH;
+    let sw, sh, sx, sy;
+    if (ir > cr) { sh = photoImg.height; sw = sh * cr; sx = (photoImg.width - sw) / 2; sy = 0; }
+    else { sw = photoImg.width; sh = sw / cr; sx = 0; sy = (photoImg.height - sh) / 2; }
+    ctx.drawImage(photoImg, sx, sy, sw, sh, -cardW / 2, -cardH / 2, cardW, cardH);
+  } else {
+    ctx.translate(-cardW / 2, -cardH / 2);
+    drawPlaceholder(ctx, cardW, cardH);
+  }
+  ctx.restore();
+  ctx.restore();
+
+  // ── Caption text (stroke + pill) ──
+  ctx.save();
+  ctx.font = `700 ${cfg.textSize}px 'Instrument Sans', sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  // Fixed relative to the card, independent of border width — text and image
+  // layers are positioned fully independently in the real editor (no
+  // auto-repositioning when a border changes size), and this prototype
+  // should reflect that rather than imply a coupling that won't exist.
+  const ty = cy + cardH / 2 + 90;
+  const metrics = ctx.measureText(cfg.text);
+  const textW = metrics.width;
+  const textH = cfg.textSize * 1.1;
+
+  if (cfg.pillOn) {
+    ctx.fillStyle = hexToRgba(cfg.pillColor, cfg.pillOpacity);
+    roundedRectPath(ctx, cx - textW / 2 - cfg.pillPaddingX, ty - textH / 2 - cfg.pillPaddingY,
+      textW + cfg.pillPaddingX * 2, textH + cfg.pillPaddingY * 2, cfg.pillRadius);
+    ctx.fill();
+  }
+
+  if (cfg.textStrokeOn) {
+    if (cfg.textStrokeFillMode) {
+      // Stamp the filled glyph shape at many offsets instead of using
+      // ctx.strokeText — strokeText traces a single outline path per glyph,
+      // and at large widths on tight counters (o, e, a) the offset curves
+      // from opposite inner edges self-intersect, which the canvas fill-rule
+      // can render as a visible gap ("hole in the O"). Repeated filled
+      // stamps have no stroke geometry to self-intersect there.
+      //
+      // A single ring of stamps at the full stroke radius (an earlier version
+      // of this) is a continuous sweep in the limit, but at any *finite*
+      // sample count it only truly dilates smoothly-curved edges — a sharp
+      // convex corner on a bold letterform (e.g. the terminal of an "e") can
+      // fall between two adjacent angular samples and leave a real notch,
+      // confirmed visually at 40px width. Stamping several concentric rings
+      // (not just the outer one) properly fills the dilation at every
+      // radius, which is what actually removes gaps regardless of local
+      // letterform curvature — not just "more samples on one ring."
+      ctx.fillStyle = cfg.textStrokeColor;
+      const ringCount = 4;
+      const baseSteps = Math.max(16, Math.round(cfg.textStrokeWidth * 2.2));
+      for (let ring = 1; ring <= ringCount; ring++) {
+        const r = cfg.textStrokeWidth * (ring / ringCount);
+        const steps = Math.max(8, Math.round(baseSteps * (ring / ringCount)));
+        for (let i = 0; i < steps; i++) {
+          const angle = (i / steps) * Math.PI * 2;
+          const ox = Math.cos(angle) * r;
+          const oy = Math.sin(angle) * r;
+          ctx.fillText(cfg.text, cx + ox, ty + oy);
+        }
+      }
+    } else {
+      ctx.lineWidth = cfg.textStrokeWidth;
+      ctx.strokeStyle = cfg.textStrokeColor;
+      ctx.lineJoin = 'round';
+      ctx.miterLimit = 2;
+      ctx.strokeText(cfg.text, cx, ty);
+    }
+  }
+  ctx.fillStyle = cfg.textFillColor;
+  ctx.fillText(cfg.text, cx, ty);
+  ctx.restore();
+}
+
+// ── Wiring ──────────────────────────────────────────────────────────────────
+document.getElementById('imgInput').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => { photoImg = img; render(); };
+  img.src = URL.createObjectURL(file);
+});
+
+function syncLabel(id, labelId, suffix = '') {
+  const el = document.getElementById(id);
+  const label = document.getElementById(labelId);
+  el.addEventListener('input', () => { label.textContent = el.value + suffix; render(); });
+}
+syncLabel('borderWidth', 'borderWidthLabel', 'px');
+syncLabel('imgRadius', 'imgRadiusLabel', 'px');
+syncLabel('shadowBlur', 'shadowBlurLabel', 'px');
+syncLabel('shadowOffset', 'shadowOffsetLabel', 'px');
+syncLabel('shadowOpacity', 'shadowOpacityLabel', '%');
+syncLabel('tilt', 'tiltLabel', '°');
+syncLabel('textSize', 'textSizeLabel', '');
+syncLabel('textStrokeWidth', 'textStrokeWidthLabel', 'px');
+syncLabel('pillRadius', 'pillRadiusLabel', 'px');
+syncLabel('pillPaddingX', 'pillPaddingXLabel', 'px');
+syncLabel('pillPaddingY', 'pillPaddingYLabel', 'px');
+syncLabel('pillOpacity', 'pillOpacityLabel', '%');
+
+['sceneBgColor', 'borderColor', 'textFillColor', 'textStrokeColor', 'pillColor', 'textInput'].forEach(id => {
+  document.getElementById(id).addEventListener('input', render);
+});
+
+function wireToggle(toggleId, fieldsId) {
+  const toggle = document.getElementById(toggleId);
+  const fields = document.getElementById(fieldsId);
+  toggle.addEventListener('change', () => {
+    fields.classList.toggle('disabled', !toggle.checked);
+    render();
+  });
+  fields.classList.toggle('disabled', !toggle.checked);
+}
+wireToggle('borderOn', 'borderFields');
+wireToggle('shadowOn', 'shadowFields');
+wireToggle('textStrokeOn', 'textStrokeFields');
+document.getElementById('textStrokeFillMode').addEventListener('change', render);
+wireToggle('pillOn', 'pillFields');
+
+document.fonts.ready.then(render);
+render();
+</script>
+</body>
+</html>

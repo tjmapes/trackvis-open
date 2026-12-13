@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Animation timing lane — prototype</title>
+<!--
+  THROWAWAY PROTOTYPE. Not linked from the app, not part of the build.
+
+  DESIGN DECIDED: node + duration tail (was "variant B" in an earlier A/B
+  comparison against a bare-node variant — that comparison is done, B won, A
+  is deleted). Delete this whole file in the commit that ships the real
+  feature; the geometry it exercises lives in automation-lane-math.js and
+  survives.
+
+  The layers panel on the left is a stand-in for the app's real one
+  (#editorNavLayers). It exists only so the two-way link — click a row to light
+  its node, click a node to light its row — can actually be felt rather than
+  imagined.
+-->
+<style>
+  :root {
+    --tv-bg: #f3f4f6;
+    --tv-surface: #ffffff;
+    --tv-ink: #16181d;
+    --tv-ink-soft: #5b606b;
+    --tv-ink-faint: #c2c5cf;
+    --tv-line: #e8e9ee;
+    --tv-line-strong: #d9dbe2;
+    --tv-accent: #2a2d36;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px;
+    background: var(--tv-bg); color: var(--tv-ink);
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  h1 { font-size: 1.05rem; margin: 0 0 2px; }
+  .sub { color: var(--tv-ink-soft); font-size: .82rem; margin: 0 0 18px; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  .cols { display: grid; grid-template-columns: 210px 1fr; gap: 16px; align-items: start; }
+
+  /* ── Fake layers panel ──────────────────────────────────────────────── */
+  .layers {
+    background: var(--tv-surface); border: 1px solid var(--tv-line);
+    border-radius: 10px; padding: 10px; position: sticky; top: 24px;
+  }
+  .layers h2 {
+    font-size: .72rem; margin: 0 0 8px 2px; text-transform: uppercase;
+    letter-spacing: .06em; color: var(--tv-ink-soft);
+  }
+  .layer-row {
+    display: flex; align-items: center; gap: 9px;
+    padding: 8px 9px; border-radius: 7px; cursor: pointer;
+    /* The colour identity, mirrored from the node. A right border rather than
+       a left one so it sits against the canvas side of the panel, pointing at
+       the lane it corresponds to. */
+    border-right: 4px solid transparent;
+    font-size: .82rem; font-weight: 600; letter-spacing: .03em;
+    margin-bottom: 2px;
+  }
+  .layer-row:hover { background: var(--tv-bg); }
+  .layer-row.sel { background: var(--tv-bg); }
+  .layer-row .dot {
+    width: 11px; height: 11px; border-radius: 50%; flex: none;
+  }
+  .layer-row .t { color: var(--tv-ink-soft); font-size: .72rem; margin-left: auto; font-weight: 500; }
+  .layer-row.sel .t { color: var(--tv-ink); }
+
+  /* ── Stage ──────────────────────────────────────────────────────────── */
+  .stage {
+    background: var(--tv-ink); border-radius: 10px;
+    height: 168px; position: relative; overflow: hidden; margin-bottom: 16px;
+  }
+  .box {
+    position: absolute; left: 50%; padding: 7px 16px; border-radius: 6px;
+    font-weight: 700; letter-spacing: .04em; font-size: .84rem;
+    background: #fff; color: var(--tv-ink); white-space: nowrap;
+    will-change: transform, opacity;
+    border-right: 4px solid transparent;
+  }
+
+  .panel {
+    background: var(--tv-surface); border: 1px solid var(--tv-line);
+    border-radius: 10px; padding: 12px 14px 14px; margin-bottom: 16px;
+  }
+  canvas { display: block; width: 100%; height: 210px; touch-action: none; cursor: default; }
+
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+  button {
+    font: inherit; padding: 6px 14px; border-radius: 7px;
+    border: 1px solid var(--tv-line-strong); background: var(--tv-surface);
+    color: var(--tv-ink); cursor: pointer;
+  }
+  button:hover { border-color: var(--tv-ink-faint); }
+  button.primary { background: var(--tv-ink); color: #fff; border-color: var(--tv-ink); }
+  .spacer { flex: 1; }
+  .hint { color: var(--tv-ink-soft); font-size: .78rem; }
+  kbd {
+    font: inherit; font-size: .74rem; background: var(--tv-bg);
+    border: 1px solid var(--tv-line-strong); border-radius: 4px; padding: 1px 5px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Animation timing lane</h1>
+  <p class="sub">
+    Nodes carry identity by <strong>colour</strong>, not text. Click a node or a layer row to
+    name it. Drag: <strong>left/right</strong> = enters sooner/later, <strong>up/down</strong> = faster/slower.
+    Tail = the animation's actual duration on the same time axis as the drag.
+  </p>
+
+  <div class="cols">
+    <aside class="layers">
+      <h2>Layers</h2>
+      <div id="layerList"></div>
+    </aside>
+
+    <div>
+      <div class="stage" id="stage"></div>
+
+      <div class="bar">
+        <button class="primary" id="play">Play</button>
+        <button id="reset">Reset timings</button>
+        <button id="bunch">Bunch them up</button>
+        <div class="spacer"></div>
+        <span class="hint">
+          Filled = enters · hollow = exits · <kbd>dbl-click</kbd> an exit to remove ·
+          <kbd>shift</kbd> drags finer
+        </span>
+      </div>
+
+      <div class="panel">
+        <canvas id="lane"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import {
+  timeToX, xToTime, durationToY, yToDuration,
+  clampNode, hitTestNode, findNodeSnaps, layerAlphaAt, clampExit,
+} from './automation-lane-math.js';
+
+const CLIP_DUR = 10;                          // seconds the lane spans
+const RANGE = { min: 150, max: 3000 };        // duration bounds, ms
+const PAD = { l: 46, r: 14, t: 26, b: 22 };   // lane insets for axis labels
+const NODE_R = 7;
+const GRAB_R = 14;
+const SNAP_SEC = 0.12;
+
+// Categorical palette: distinguishable at 14px against both the light lane and
+// the dark stage, and chosen to stay separable for the common colour-vision
+// deficiencies (no red/green-only pairing carries meaning on its own — the
+// panel row also shows the layer's NAME, so colour is a fast index, never the
+// only channel).
+const COLORS = ['#0091ff', '#f76b15', '#30a46c', '#8e4ec6', '#e93d82', '#00a2c7', '#ffb224'];
+
+// Start times deliberately uneven so the default view isn't a suspiciously
+// tidy diagonal.
+// exitSec null = the layer never leaves, which is the common case. One layer
+// ships with an exit so the two-node shape is visible on first load without
+// having to go find the affordance.
+const DEFAULTS = [
+  { id: 'title',  label: 'TITLE',     startSec: 0.0, durationMs: 900,  exitSec: null, exitDurationMs: 500 },
+  { id: 'song',   label: 'SONG NAME', startSec: 0.7, durationMs: 620,  exitSec: null, exitDurationMs: 500 },
+  { id: 'artist', label: 'ARTIST',    startSec: 1.6, durationMs: 480,  exitSec: null, exitDurationMs: 500 },
+  { id: 'logo',   label: 'LOGO',      startSec: 3.2, durationMs: 1500, exitSec: 7.4,  exitDurationMs: 700 },
+  { id: 'shape',  label: 'SHAPE',     startSec: 5.0, durationMs: 300,  exitSec: null, exitDurationMs: 500 },
+].map((l, i) => ({ ...l, color: COLORS[i % COLORS.length] }));
+
+let layers = structuredClone(DEFAULTS);
+// The one piece of state the panel and both lanes share. Selection is what
+// turns a node's label on — exactly one can be lit at a time, which is what
+// makes "no text by default" survive the bunched case.
+let selectedId = null;
+
+// ── Playback clock ────────────────────────────────────────────────────────
+let playing = false;
+let startedAt = 0;
+let nowSec = 0;
+
+function tick() {
+  if (playing) {
+    nowSec = (performance.now() - startedAt) / 1000;
+    if (nowSec > CLIP_DUR) { startedAt = performance.now(); nowSec = 0; }
+  }
+  drawStage();
+  drawLane();
+  requestAnimationFrame(tick);
+}
+
+// ── Layers panel (stand-in for the app's real one) ────────────────────────
+const layerList = document.getElementById('layerList');
+
+function renderLayerList() {
+  layerList.innerHTML = '';
+  for (const l of layers) {
+    const row = document.createElement('div');
+    row.className = 'layer-row' + (l.id === selectedId ? ' sel' : '');
+    row.style.borderRightColor = l.color;
+    const timing = l.exitSec == null
+      ? `${l.startSec.toFixed(1)}s`
+      : `${l.startSec.toFixed(1)}–${l.exitSec.toFixed(1)}s`;
+    row.innerHTML =
+      `<span class="dot" style="background:${l.color}"></span>` +
+      `<span>${l.label}</span>` +
+      `<span class="t">${timing}</span>`;
+    row.addEventListener('click', () => select(l.id));
+    layerList.appendChild(row);
+  }
+}
+
+function select(id) {
+  selectedId = selectedId === id ? null : id;
+  renderLayerList();
+}
+
+// ── The mini stage: what the timings actually LOOK like ───────────────────
+// Boxes enter with the same easeOutCubic(elapsed/duration) the real renderer
+// uses, so "does this feel right" is a fair question to ask of the prototype.
+const stage = document.getElementById('stage');
+const boxes = new Map();
+// No colour coding on the artboard itself — the lane's colours are an EDITOR
+// index, and the artboard has to show the actual composition the way it will
+// export. Selection is shown here with a neutral outline, same as the app's
+// real selection chrome would be.
+for (const l of DEFAULTS) {
+  const el = document.createElement('div');
+  el.className = 'box';
+  el.textContent = l.label;
+  el.addEventListener('click', () => select(l.id));
+  stage.appendChild(el);
+  boxes.set(l.id, el);
+}
+
+function drawStage() {
+  layers.forEach((l, i) => {
+    const el = boxes.get(l.id);
+    const a = layerAlphaAt(nowSec, l);
+    // fade-up: rises 26px and fades in, matching introAnimTransform's shape.
+    // The rise is driven by the ENTRANCE only, so an exiting layer fades in
+    // place rather than sliding back down.
+    const rise = nowSec < l.startSec + l.durationMs / 1000 ? (1 - a) * 26 : 0;
+    el.style.opacity = a;
+    el.style.transform = `translate(-50%, ${22 + i * 27 + rise}px)`;
+    el.style.outline = l.id === selectedId ? '2px solid rgba(255,255,255,0.55)' : 'none';
+  });
+}
+
+// ── Lane drawing ──────────────────────────────────────────────────────────
+const lane = document.getElementById('lane');
+const ctx = lane.getContext('2d');
+
+// A stable fake waveform, generated once so it doesn't shimmer frame to frame.
+const PEAKS = Array.from({ length: 260 }, (_, i) => {
+  const t = i / 260;
+  return 0.18 + 0.82 * Math.abs(Math.sin(t * 22) * Math.sin(t * 3.1) * (0.5 + 0.5 * Math.sin(t * 7)));
+});
+
+function laneBox(canvas) {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  return { w, h, iw: w - PAD.l - PAD.r, ih: h - PAD.t - PAD.b };
+}
+
+function nodePixels(canvas, layer) {
+  const { iw, ih } = laneBox(canvas);
+  return {
+    x: PAD.l + timeToX(layer.startSec, CLIP_DUR, iw),
+    y: PAD.t + durationToY(layer.durationMs, ih, RANGE),
+  };
+}
+
+function exitPixels(canvas, layer) {
+  if (layer.exitSec == null) return null;
+  const { iw, ih } = laneBox(canvas);
+  return {
+    x: PAD.l + timeToX(layer.exitSec, CLIP_DUR, iw),
+    y: PAD.t + durationToY(layer.exitDurationMs, ih, RANGE),
+  };
+}
+
+/**
+ * Every draggable handle on the lane, flattened. A layer contributes its
+ * entrance always and its exit only when it has one — which is what keeps
+ * hit-testing and dragging identical for both kinds instead of branching.
+ */
+function handles(canvas) {
+  const out = [];
+  layers.forEach((l, i) => {
+    out.push({ ...nodePixels(canvas, l), index: i, kind: 'in' });
+    const ex = exitPixels(canvas, l);
+    if (ex) out.push({ ...ex, index: i, kind: 'out' });
+  });
+  return out;
+}
+
+function drawLane() {
+  const dpr = window.devicePixelRatio || 1;
+  const { w, h, iw, ih } = laneBox(lane);
+  if (lane.width !== w * dpr || lane.height !== h * dpr) {
+    lane.width = w * dpr; lane.height = h * dpr;
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  // Waveform backdrop — faint, purely a timing reference.
+  ctx.fillStyle = 'rgba(90,96,107,0.13)';
+  const step = iw / PEAKS.length;
+  PEAKS.forEach((p, i) => {
+    const bh = p * ih * 0.5;
+    ctx.fillRect(PAD.l + i * step, PAD.t + ih / 2 - bh / 2, Math.max(1, step - 1), bh);
+  });
+
+  // Frame + second gridlines.
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#e8e9ee';
+  ctx.strokeRect(PAD.l + .5, PAD.t + .5, iw - 1, ih - 1);
+  ctx.fillStyle = '#c2c5cf';
+  ctx.font = '10px -apple-system, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  for (let s = 0; s <= CLIP_DUR; s += 2) {
+    const x = PAD.l + timeToX(s, CLIP_DUR, iw);
+    ctx.beginPath();
+    ctx.moveTo(x + .5, PAD.t); ctx.lineTo(x + .5, PAD.t + ih);
+    ctx.strokeStyle = s === 0 ? '#e8e9ee' : 'rgba(232,233,238,0.75)';
+    ctx.stroke();
+    ctx.fillText(`${s}s`, x, PAD.t + ih + 14);
+  }
+
+  // Y axis: FAST at the top, SLOW at the bottom.
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#5b606b';
+  ctx.fillText('FAST', PAD.l - 8, PAD.t + 9);
+  ctx.fillText('SLOW', PAD.l - 8, PAD.t + ih - 1);
+
+  // Snap guide, while dragging.
+  if (drag && drag.snapAtSec != null) {
+    const x = PAD.l + timeToX(drag.snapAtSec, CLIP_DUR, iw);
+    ctx.strokeStyle = '#ff21b0';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, PAD.t); ctx.lineTo(x, PAD.t + ih);
+    ctx.stroke();
+    ctx.lineWidth = 1;
+  }
+
+  // Playhead.
+  const px = PAD.l + timeToX(Math.min(nowSec, CLIP_DUR), CLIP_DUR, iw);
+  ctx.strokeStyle = 'rgba(22,24,29,0.55)';
+  ctx.beginPath();
+  ctx.moveTo(px, PAD.t); ctx.lineTo(px, PAD.t + ih);
+  ctx.stroke();
+
+  // Nodes. Selected one drawn LAST so its label and ring sit above its
+  // neighbours in the bunched case.
+  const order = layers
+    .map((l, i) => ({ l, i }))
+    .sort((a, b) => (a.l.id === selectedId ? 1 : 0) - (b.l.id === selectedId ? 1 : 0));
+
+  // A label needs to sit on top of a coloured tail, a dashed line and a
+  // waveform, so it gets its own opaque chip rather than bare fillText —
+  // spacing alone can't win against a backdrop that busy.
+  const chip = (ax, ay, lines, color) => {
+    const padX = 7, padY = 5, lh = 13;
+    ctx.font = '600 10px -apple-system, system-ui, sans-serif';
+    const w0 = ctx.measureText(lines[0]).width;
+    ctx.font = '10px -apple-system, system-ui, sans-serif';
+    const w1 = lines[1] ? ctx.measureText(lines[1]).width : 0;
+    const cw = Math.max(w0, w1) + padX * 2;
+    const ch = (lines[1] ? lh * 2 : lh) + padY * 2 - 3;
+
+    // Above the node by default; below when there isn't room, so a fast layer
+    // pinned to the top of the lane doesn't push its label off-canvas. Flips
+    // to the left of the node when it would overrun the right edge.
+    let bx = ax + NODE_R + 7;
+    let by = ay - ch - NODE_R - 4;
+    if (by < 2) by = ay + NODE_R + 4;
+    if (bx + cw > w - 2) bx = ax - NODE_R - 7 - cw;
+
+    ctx.beginPath();
+    ctx.roundRect(bx, by, cw, ch, 5);
+    ctx.fillStyle = 'rgba(255,255,255,0.97)';
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    ctx.textAlign = 'left';
+    ctx.font = '600 10px -apple-system, system-ui, sans-serif';
+    ctx.fillStyle = '#16181d';
+    ctx.fillText(lines[0], bx + padX, by + padY + 8);
+    if (lines[1]) {
+      ctx.font = '10px -apple-system, system-ui, sans-serif';
+      ctx.fillStyle = '#5b606b';
+      ctx.fillText(lines[1], bx + padX, by + padY + 8 + lh);
+    }
+  };
+
+  const dot = (x, y, color, { hollow, big, ring }) => {
+    if (ring) {
+      ctx.beginPath();
+      ctx.arc(x, y, NODE_R + 5, 0, Math.PI * 2);
+      ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1;
+    }
+    ctx.beginPath();
+    ctx.arc(x, y, big ? NODE_R + 2 : NODE_R, 0, Math.PI * 2);
+    // Hollow = exit. Filled = entrance. Same colour, so the pair reads as one
+    // layer's two timing events rather than as two unrelated things.
+    ctx.fillStyle = hollow ? '#fff' : color;
+    ctx.fill();
+    ctx.strokeStyle = hollow ? color : '#fff';
+    ctx.lineWidth = hollow ? 2.5 : 2;
+    ctx.stroke();
+    ctx.lineWidth = 1;
+  };
+
+  for (const { l, i } of order) {
+    const { x, y } = nodePixels(lane, l);
+    const ex = exitPixels(lane, l);
+    const isDragging = drag && drag.index === i;
+    const isSel = l.id === selectedId;
+    const isHot = isSel || l.id === hoverId;
+    const alpha = layerAlphaAt(nowSec, l);
+    const active = alpha > 0 && alpha < 1;
+
+    // The "on screen" line: from the end of the entrance to the start of the
+    // exit. Faint and thin so it reads as state, not as a ramp — the thick
+    // colour segments are the ramps.
+    if (ex) {
+      const xInEnd = PAD.l + timeToX(
+        Math.min(CLIP_DUR, l.startSec + l.durationMs / 1000), CLIP_DUR, iw);
+      ctx.strokeStyle = l.color;
+      ctx.globalAlpha = isHot ? 0.5 : 0.2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(xInEnd, y); ctx.lineTo(ex.x, ex.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
+
+    // The tail IS the duration, drawn against the same axis as X: it starts
+    // where the animation starts and ends where it finishes. This is what
+    // lets an exit ramp be drawn with the same vocabulary as an entrance one.
+    ctx.strokeStyle = l.color;
+    ctx.globalAlpha = isHot ? 0.95 : 0.42;
+    ctx.lineWidth = isDragging || isSel ? 5 : 4;
+    ctx.lineCap = 'round';
+
+    const x2 = PAD.l + timeToX(
+      Math.min(CLIP_DUR, l.startSec + l.durationMs / 1000), CLIP_DUR, iw);
+    ctx.beginPath();
+    ctx.moveTo(x, y); ctx.lineTo(x2, y);
+    ctx.stroke();
+
+    if (ex) {
+      const xOutEnd = PAD.l + timeToX(
+        Math.min(CLIP_DUR, l.exitSec + l.exitDurationMs / 1000), CLIP_DUR, iw);
+      ctx.beginPath();
+      ctx.moveTo(ex.x, ex.y); ctx.lineTo(xOutEnd, ex.y);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 1;
+
+    dot(x, y, l.color, { big: isDragging && drag.kind === 'in', ring: isSel });
+    if (ex) {
+      dot(ex.x, ex.y, l.color, {
+        hollow: true, big: isDragging && drag.kind === 'out', ring: isSel,
+      });
+    }
+
+    // A ghost exit handle, only on the selected layer that has no exit yet:
+    // the affordance for adding one, without putting a control on every node.
+    if (isSel && !ex) {
+      const gx = PAD.l + iw - 10;
+      ctx.globalAlpha = 0.4;
+      ctx.setLineDash([2, 3]);
+      dot(gx, y, l.color, { hollow: true });
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+      ctx.textAlign = 'right';
+      ctx.font = '9px -apple-system, system-ui, sans-serif';
+      ctx.fillStyle = '#c2c5cf';
+      ctx.fillText('drag to add exit', gx - NODE_R - 5, y + 3);
+    }
+
+    // Text ONLY for the selected (or hovered) layer — this is what lets the
+    // bunched case stay readable. Colour carries identity the rest of the time.
+    if (isHot) {
+      const end = l.startSec + l.durationMs / 1000;
+      chip(x, y, [
+        l.label,
+        `in ${l.startSec.toFixed(2)}s → ${end.toFixed(2)}s · ${Math.round(l.durationMs)}ms`,
+      ], l.color);
+      if (ex) {
+        chip(ex.x, ex.y, [
+          `out ${l.exitSec.toFixed(2)}s`,
+          `${Math.round(l.exitDurationMs)}ms fade`,
+        ], l.color);
+      }
+    }
+  }
+}
+
+// ── Dragging ──────────────────────────────────────────────────────────────
+// Pointer events on `window`, not the canvas, and the rect + grab offset
+// captured once at pointerdown — the same shape as audio-transport.js's
+// handle drag and video-trim-panel.js's window drag. Recomputing the rect
+// mid-drag is what made the clip window march sideways once already.
+let drag = null;
+let hoverId = null;
+
+function attach(canvas) {
+  canvas.addEventListener('pointerdown', e => {
+    const rect = canvas.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+    const hs = handles(canvas);
+    let hit = hitTestNode(px, py, hs, GRAB_R);
+
+    // The ghost exit handle on a selected layer that has none: grabbing it
+    // CREATES the exit, so adding one is the same gesture as moving one.
+    if (hit == null && selectedId) {
+      const i = layers.findIndex(l => l.id === selectedId);
+      const l = layers[i];
+      if (l && l.exitSec == null) {
+        const { iw } = laneBox(canvas);
+        const g = { x: PAD.l + iw - 10, y: nodePixels(canvas, l).y };
+        if (hitTestNode(px, py, [g], GRAB_R) === 0) {
+          layers[i] = { ...l, exitSec: xToTime(g.x - PAD.l, CLIP_DUR, iw) };
+          layers[i].exitSec = clampExit(layers[i], CLIP_DUR);
+          hit = handles(canvas).findIndex(h => h.index === i && h.kind === 'out');
+        }
+      }
+    }
+
+    if (hit == null) {             // click on empty lane clears the selection
+      selectedId = null;
+      renderLayerList();
+      return;
+    }
+    e.preventDefault();
+    const h = handles(canvas)[hit];
+    // Select on press, not on release: the label needs to be up for the whole
+    // drag, since reading it is the point of dragging.
+    selectedId = layers[h.index].id;
+    renderLayerList();
+    drag = {
+      canvas, rect, index: h.index, kind: h.kind,
+      grabX: px - h.x, grabY: py - h.y,
+      snapAtSec: null,
+    };
+    canvas.style.cursor = 'grabbing';
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    if (drag) return;
+    const rect = canvas.getBoundingClientRect();
+    const hs = handles(canvas);
+    const over = hitTestNode(e.clientX - rect.left, e.clientY - rect.top, hs, GRAB_R);
+    hoverId = over == null ? null : layers[hs[over].index].id;
+    canvas.style.cursor = over == null ? 'default' : 'grab';
+  });
+
+  canvas.addEventListener('pointerleave', () => { if (!drag) hoverId = null; });
+
+  // Double-click an exit node to remove it — the layer goes back to staying
+  // put, which is the default state.
+  canvas.addEventListener('dblclick', e => {
+    const rect = canvas.getBoundingClientRect();
+    const hs = handles(canvas);
+    const hit = hitTestNode(e.clientX - rect.left, e.clientY - rect.top, hs, GRAB_R);
+    if (hit == null || hs[hit].kind !== 'out') return;
+    layers[hs[hit].index] = { ...layers[hs[hit].index], exitSec: null };
+    renderLayerList();
+  });
+}
+
+window.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const { iw, ih } = laneBox(drag.canvas);
+  const px = e.clientX - drag.rect.left - drag.grabX - PAD.l;
+  const py = e.clientY - drag.rect.top - drag.grabY - PAD.t;
+
+  const layer = layers[drag.index];
+  // Shift = fine control: apply a fraction of the movement relative to where
+  // the node already is, rather than tracking the cursor 1:1.
+  const curT = drag.kind === 'in' ? layer.startSec : layer.exitSec;
+  const curD = drag.kind === 'in' ? layer.durationMs : layer.exitDurationMs;
+  const rawT = xToTime(px, CLIP_DUR, iw);
+  const rawD = yToDuration(py, ih, RANGE);
+  let t = e.shiftKey ? curT + (rawT - curT) * 0.25 : rawT;
+  let d = e.shiftKey ? curD + (rawD - curD) * 0.25 : rawD;
+
+  // Snap against every OTHER handle's time — including the dragged layer's own
+  // other end, so "leave exactly as you arrived" is reachable.
+  const others = [];
+  layers.forEach((l, i) => {
+    if (!(i === drag.index && drag.kind === 'in')) {
+      others.push({ startSec: l.startSec, durationMs: l.durationMs });
+    }
+    if (l.exitSec != null && !(i === drag.index && drag.kind === 'out')) {
+      others.push({ startSec: l.exitSec, durationMs: l.exitDurationMs });
+    }
+  });
+  const snap = findNodeSnaps({ startSec: t }, others, SNAP_SEC);
+  drag.snapAtSec = null;
+  if (snap) { t = snap.atSec; drag.snapAtSec = snap.atSec; }
+
+  if (drag.kind === 'in') {
+    const next = { ...layer, ...clampNode({ startSec: t, durationMs: d }, { clipDur: CLIP_DUR, range: RANGE }) };
+    // Moving the entrance can invalidate an existing exit (it must not start
+    // before the entrance finishes), so re-clamp it in the same pass.
+    next.exitSec = clampExit(next, CLIP_DUR);
+    layers[drag.index] = next;
+  } else {
+    const clamped = clampNode({ startSec: t, durationMs: d }, { clipDur: CLIP_DUR, range: RANGE });
+    const next = { ...layer, exitSec: clamped.startSec, exitDurationMs: clamped.durationMs };
+    next.exitSec = clampExit(next, CLIP_DUR);
+    layers[drag.index] = next;
+  }
+  renderLayerList();   // the row's time readout tracks the drag
+});
+
+window.addEventListener('pointerup', () => {
+  if (!drag) return;
+  drag.canvas.style.cursor = 'default';
+  drag = null;
+});
+
+attach(lane);
+
+// ── Controls ──────────────────────────────────────────────────────────────
+const playBtn = document.getElementById('play');
+playBtn.addEventListener('click', () => {
+  playing = !playing;
+  if (playing) { startedAt = performance.now(); }
+  else { nowSec = CLIP_DUR; }   // park fully-entered so the stage stays readable
+  playBtn.textContent = playing ? 'Pause' : 'Play';
+});
+
+document.getElementById('reset').addEventListener('click', () => {
+  layers = structuredClone(DEFAULTS);
+  renderLayerList();
+});
+
+// The stress case for tails: several layers starting close together, where
+// they necessarily overlap. Worth re-checking after any change to the chip
+// placement or tail rendering.
+document.getElementById('bunch').addEventListener('click', () => {
+  layers = layers.map((l, i) => ({
+    ...l,
+    startSec: 1.4 + i * 0.18,
+    durationMs: 1400 - i * 120,
+  }));
+  renderLayerList();
+});
+
+nowSec = CLIP_DUR;
+renderLayerList();
+tick();
+</script>
+</body>
+</html>

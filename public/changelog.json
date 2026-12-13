@@ -1,0 +1,146 @@
+{
+  "entries": [
+    {
+      "id": "2026-08-23",
+      "date": "2026-08-23",
+      "title": "Animation timing lane, multi-select, and smarter shapes",
+      "tag": "feature",
+      "summary": "A new timing lane lets you drag exactly when each layer enters and exits your scene. Plus select and move multiple layers together with alignment guides, and shapes that animate in like everything else.",
+      "items": [
+        "New animation timing lane — drag a node to set when text, photos and shapes enter and exit your scene",
+        "Each layer gets its own color-coded node, with a separate exit fade",
+        "Scrub the lane to preview any moment without pressing Play",
+        "Resizable lane height, collapses to a single row when closed",
+        "Play resumes from wherever you scrubbed to; Stop always returns to the start",
+        "Countdown clock while playing",
+        "Shapes now fade/animate in on entrance instead of popping in instantly",
+        "Shapes stagger in alongside your other layers instead of always going first",
+        "Select multiple layers and drag them together, with a live preview",
+        "Alignment guides appear when objects line up with each other",
+        "Shift-drag to lock movement to one axis",
+        "Group-resize with live preview"
+      ]
+    },
+    {
+      "id": "2026-08-20",
+      "date": "2026-08-20",
+      "title": "Shapes, and a reorganized sidebar",
+      "tag": "feature",
+      "summary": "Draw rectangles, circles, stars, arrows and 20+ organic shapes right on your artwork, with full color, stroke and blend control. Plus a cleaner sidebar that splits Media, Shapes, Elements and Icons into their own buttons.",
+      "items": [
+        "New Shapes tool — rectangles, circles, polygons, stars, arrows, plus 20+ organic shapes like blobs, arches, tickets and torn edges",
+        "Every shape gets a fill color, an adjustable stroke, and the same blend modes and effects your photos and videos already have",
+        "Drag a side handle to stretch a shape's width and height independently, not just its corners",
+        "Swap a shape for a different one without losing the color and stroke you picked",
+        "Sidebar reorganized — Media, Shapes, Elements and Icons are now their own buttons instead of tabs inside one panel",
+        "Templates moved to the top of the sidebar",
+        "Elements now browse by category (Arrows, Blobs, Stickers and more) instead of one long list",
+        "A Layers shortcut now sits right next to whatever you've selected on the canvas",
+        "Fixed: a shape's stroke could be invisible if it matched the shape's own fill color",
+        "Fixed: a shape with both a blend mode and an effect applied could render incorrectly"
+      ]
+    },
+    {
+      "id": "2026-08-08",
+      "date": "2026-08-08",
+      "title": "Video trimming, video audio, and a new audio bar",
+      "tag": "feature",
+      "summary": "Upload a video, pick the part you want, and use its sound as your track. Plus a permanent audio bar under your artwork so you can always see and change which moment you're working with.",
+      "items": [
+        "Upload a video and pick which section of it appears in your visual",
+        "Use a video's own audio as your soundtrack — no separate music file needed",
+        "Big videos are optimised in the background, so you can keep working while it happens",
+        "Change your mind about which section you used, any time — nothing is thrown away",
+        "New audio bar under your artwork: play, see your waveform, and drag the ends to set your clip",
+        "Drag the whole selection to slide it through the song",
+        "A moving line shows exactly where you are while it plays",
+        "Videos now sit still until you press play, so you can see your layout clearly",
+        "Undo and redo, with buttons up top and the usual keyboard shortcuts",
+        "Rename any layer by double-clicking its name",
+        "Elements library — 227 arrows, blobs, doodles, scribbles, shapes and more",
+        "1,595 emoji to drop straight onto your artwork",
+        "One 'Replace media' button per layer instead of three, with everything in one place",
+        "Your media now shows a thumbnail and, for video, how long it is",
+        "Copies of a layer now land in front of the original instead of behind it",
+        "Fixed: opening stock media from a layer showed an empty window",
+        "Videos longer than 5 minutes aren't accepted, to keep things fast"
+      ]
+    },
+    {
+      "id": "2026-08-05",
+      "date": "2026-08-05",
+      "title": "Shapes, streaming icons and text effects",
+      "tag": "feature",
+      "summary": "Cut a photo into a shape, drop in a Spotify or Apple Music badge, and give your text an outline or a highlight behind it.",
+      "items": [
+        "Cut any photo or video into a shape — 25 to choose from, including circles, arches, blobs and torn edges",
+        "Pick a shape and see it on your artwork before you commit, just by hovering",
+        "Crop, move and rotate a shaped photo exactly like a normal one",
+        "Streaming badges built in — Spotify, Apple Music, YouTube, YouTube Music, SoundCloud, Bandcamp, Tidal and Deezer",
+        "Every badge starts in its own brand color and can be recolored to anything",
+        "Give text an outline, in any color and any thickness",
+        "Put a colored background behind text — square, rounded or a full pill",
+        "Adding a photo or video now asks whether you want your own file or a stock one"
+      ]
+    },
+    {
+      "id": "2026-08-01",
+      "date": "2026-08-01",
+      "title": "Cropping, snapping and smarter placement",
+      "tag": "feature",
+      "summary": "Crop photos and videos right on the canvas, snap layers into place, and resize anything to any size.",
+      "items": [
+        "Crop on the canvas — drag a side handle to trim the picture, back out to reveal more",
+        "Double-click a photo or video to move the picture around inside its frame",
+        "Layers snap to the edges and center of your artboard as you drag",
+        "Resize any layer to any size by dragging a corner, from a small element to full bleed",
+        "Fit to image and Fill artboard — one click to reshape a layer",
+        "New photos and videos arrive at their own shape and size",
+        "Swap an image or video and your layout stays as you set it",
+        "Your export length now shows next to Song"
+      ]
+    },
+    {
+      "id": "2026-07-02",
+      "date": "2026-07-02",
+      "title": "GPU visual effects",
+      "tag": "feature",
+      "summary": "Real-time GPU effects for your photo and video layers — glitch, VHS, film grain, halftone, duotone and more, baked right into your export.",
+      "items": [
+        "15 GPU-powered effects on any photo or video layer: Glitch, RGB Shift, VHS, Film Grain, Halftone, Pixelate, Posterize, Duotone, Hue Shift, Rainbow, Wave, ASCII and more",
+        "Per-effect Intensity, Speed and Size controls, tuned per layer",
+        "Variation dice — scramble an effect for a fresh look in one click",
+        "Effects render live in the editor and are baked into the exported video",
+        "Faster exports — video now renders and downloads entirely in your browser",
+        "The editor reopens on the layer and tab you were last using"
+      ]
+    },
+    {
+      "id": "2026-06-29",
+      "date": "2026-06-29",
+      "title": "Templates & My Templates",
+      "tag": "feature",
+      "summary": "Save your own scenes and come back to them anytime. New templates added to the gallery.",
+      "items": [
+        "Save any scene as a personal template from the account menu",
+        "My Templates on the templates page — browse, open, or delete your saved scenes",
+        "New templates available in the gallery",
+        "Waveform now fades in during the opening animation",
+        "Text updates live on the canvas as you type",
+        "Photo position is remembered when you reload"
+      ]
+    },
+    {
+      "id": "2026-06-12",
+      "date": "2026-06-12",
+      "title": "New look & improved editor",
+      "tag": "design",
+      "summary": "A full visual refresh with a cleaner layout and more control over every layer.",
+      "items": [
+        "Show or hide individual layers with eye icons in the sidebar",
+        "Per-layer effect controls — tweak each layer independently",
+        "Faster access to key scene settings from the toolbar"
+      ]
+    }
+  ]
+}

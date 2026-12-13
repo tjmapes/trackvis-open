@@ -1,0 +1,35 @@
+node_modules/
+dist/
+.claude/
+cloudflared/config.yml
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+
+# Playwright
+test-results/
+playwright-report/
+
+# Claude Code superpowers plugin scratch files
+.superpowers/
+docs/superpowers/
+
+# Local agent / MCP tooling artifacts
+.agents/
+.playwright-mcp/
+skills-lock.json
+
+# Per-editor AI style rules (caveman plugin). Personal output preference, not a
+# project convention — and AGENTS.md in particular would be read by some tools
+# as THE project instruction file while containing none of the rules in
+# CLAUDE.md, which is worse than having no file at all.
+.clinerules/
+.cursor/
+.opencode/
+.windsurf/
+.github/copilot-instructions.md
+AGENTS.md
+.repro-tmp/
+

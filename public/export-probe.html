@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Export probe — TrackVis</title>
+<!--
+  Can THIS device encode video, and by which path?
+
+  The one question that gates a mobile wizard. "Is the editor usable on a phone"
+  and "can a phone export" are different questions, and only the second one
+  decides whether a mobile creation flow is worth building at all.
+
+  Standalone on purpose: no imports, no app boot, no auth, no upload. The editor
+  is hard to drive on a phone, so driving it is not a fair way to answer this.
+  Open the page, press the button, read the result.
+
+  It probes the two paths the real export uses:
+
+    WebCodecs   VideoEncoder, the default path (export-pipeline.js:1093).
+                Encoding is tested for real — frames in, encoded chunks out.
+                Muxing is deliberately NOT tested: mp4-muxer is pure JS and
+                behaves the same everywhere, so a device that encodes can mux.
+
+    MediaRecorder  canvas.captureStream() -> WebM -> the server's FFmpeg. The
+                fallback, and historically the weak spot on iOS.
+
+  A device that passes neither cannot export, and no amount of wizard UI fixes
+  that. A device that passes MediaRecorder only still works, just slower.
+-->
+<style>
+  :root { --bg:#0b0c0e; --card:#15181d; --line:#252a31; --ink:#e9ecef; --dim:#8d949d;
+          --ok:#3ddc97; --bad:#ff6b6b; --warn:#ffc857; }
+  * { box-sizing:border-box; -webkit-text-size-adjust:100%; }
+  body { margin:0; background:var(--bg); color:var(--ink); padding:20px;
+         font:15px/1.55 ui-sans-serif,-apple-system,"Segoe UI",system-ui,sans-serif; }
+  h1 { font-size:17px; margin:0 0 4px; }
+  .sub { color:var(--dim); font-size:13px; margin:0 0 20px; }
+  button { width:100%; padding:16px; font-size:17px; font-weight:600; border:0;
+           border-radius:12px; background:var(--ok); color:#04231a; cursor:pointer; }
+  button:disabled { opacity:.5; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px;
+          padding:14px; margin-top:14px; }
+  .row { display:flex; justify-content:space-between; gap:12px; padding:5px 0;
+         border-bottom:1px solid var(--line); font-size:14px; }
+  .row:last-child { border-bottom:0; }
+  .row span:first-child { color:var(--dim); }
+  .row span:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+  .verdict { font-size:16px; font-weight:600; padding:14px; border-radius:12px;
+             margin-top:14px; text-align:center; }
+  .verdict.pass { background:rgba(61,220,151,.13); color:var(--ok); }
+  .verdict.partial { background:rgba(255,200,87,.13); color:var(--warn); }
+  .verdict.fail { background:rgba(255,107,107,.13); color:var(--bad); }
+  canvas { width:100%; max-width:220px; border-radius:8px; margin-top:14px; background:#000; }
+  pre { white-space:pre-wrap; word-break:break-all; font-size:11px; color:var(--dim);
+        margin:10px 0 0; }
+</style>
+</head>
+<body>
+
+<h1>Export probe</h1>
+<p class="sub">Can this device encode video? Nothing is uploaded and nothing is saved.</p>
+
+<button id="run">Run probe</button>
+
+<div class="card" id="out" hidden></div>
+<div id="verdict"></div>
+<canvas id="cv" width="270" height="480"></canvas>
+<pre id="ua"></pre>
+
+<script>
+(() => {
+  const W = 270, H = 480, FPS = 30, FRAMES = 45;   // 1.5s, enough to be real, fast on a phone
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const out = document.getElementById('out');
+  const verdictEl = document.getElementById('verdict');
+  document.getElementById('ua').textContent = navigator.userAgent;
+
+  const row = (label, value, cls = '') =>
+    `<div class="row"><span>${label}</span><span class="${cls}">${value}</span></div>`;
+
+  /** Something moving, so the encoder has real inter-frame difference to chew on.
+   *  A static canvas compresses to nothing and would flatter a slow device. */
+  function drawFrame(i) {
+    const t = i / FRAMES;
+    ctx.fillStyle = '#101319';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = `hsl(${(t * 360) | 0} 70% 55%)`;
+    for (let b = 0; b < 24; b++) {
+      const h = (Math.sin(t * 6 + b * 0.5) * 0.5 + 0.5) * H * 0.4;
+      ctx.fillRect(b * (W / 24) + 1, H - h, W / 24 - 2, h);
+    }
+    ctx.fillStyle = '#fff';
+    ctx.font = '600 22px system-ui';
+    ctx.fillText(`frame ${i + 1}`, 16, 40);
+  }
+
+  async function probeWebCodecs() {
+    if (typeof VideoEncoder === 'undefined') {
+      return { supported: false, reason: 'VideoEncoder is undefined' };
+    }
+    const config = {
+      codec: 'avc1.42001f', width: W, height: H,
+      bitrate: 2_000_000, framerate: FPS,
+    };
+    let sup;
+    try { sup = await VideoEncoder.isConfigSupported(config); }
+    catch (err) { return { supported: false, reason: `isConfigSupported threw: ${err.message}` }; }
+    if (!sup?.supported) return { supported: false, reason: 'H.264 config reported unsupported' };
+
+    let chunks = 0, bytes = 0, error = null;
+    const t0 = performance.now();
+    const enc = new VideoEncoder({
+      output: (chunk) => { chunks++; bytes += chunk.byteLength; },
+      error: (e) => { error = e.message; },
+    });
+    try {
+      enc.configure(config);
+      for (let i = 0; i < FRAMES; i++) {
+        drawFrame(i);
+        // VideoFrame from a canvas is the same source the real export uses.
+        const frame = new VideoFrame(cv, { timestamp: (i * 1e6) / FPS });
+        enc.encode(frame, { keyFrame: i === 0 });
+        frame.close();
+        if (i % 10 === 0) await new Promise((r) => setTimeout(r, 0));  // let the phone breathe
+      }
+      await enc.flush();
+      enc.close();
+    } catch (err) {
+      return { supported: false, reason: `encode threw: ${err.message}` };
+    }
+    const ms = Math.round(performance.now() - t0);
+    if (error) return { supported: false, reason: `encoder error: ${error}` };
+    if (!chunks) return { supported: false, reason: 'encoder produced no chunks' };
+    return { supported: true, chunks, bytes, ms, fps: Math.round((FRAMES / ms) * 1000) };
+  }
+
+  async function probeMediaRecorder() {
+    if (typeof MediaRecorder === 'undefined') {
+      return { supported: false, reason: 'MediaRecorder is undefined' };
+    }
+    if (typeof cv.captureStream !== 'function') {
+      return { supported: false, reason: 'canvas.captureStream is undefined' };
+    }
+    // The real export uses captureStream(0) + requestFrame per rendered frame.
+    const stream = cv.captureStream(0);
+    const track = stream.getVideoTracks()[0];
+    if (!track) return { supported: false, reason: 'captureStream produced no video track' };
+
+    const type = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
+      .find((t) => MediaRecorder.isTypeSupported?.(t));
+    if (!type) return { supported: false, reason: 'no supported recording mimeType' };
+
+    const blob = await new Promise((resolve) => {
+      const parts = [];
+      let rec;
+      try { rec = new MediaRecorder(stream, { mimeType: type }); }
+      catch (err) { resolve({ error: `constructor threw: ${err.message}` }); return; }
+      rec.ondataavailable = (e) => { if (e.data?.size) parts.push(e.data); };
+      rec.onerror = (e) => resolve({ error: e.error?.message || 'recorder error' });
+      rec.onstop = () => resolve({ blob: new Blob(parts, { type }) });
+      const t0 = performance.now();
+      rec.start();
+      (async () => {
+        for (let i = 0; i < FRAMES; i++) {
+          drawFrame(i);
+          if (typeof track.requestFrame === 'function') track.requestFrame();
+          await new Promise((r) => setTimeout(r, 1000 / FPS));
+        }
+        try { rec.stop(); } catch (_) { resolve({ error: 'stop threw' }); }
+        window.__mrMs = Math.round(performance.now() - t0);
+      })();
+    });
+
+    if (blob.error) return { supported: false, reason: blob.error };
+    if (!blob.blob?.size) return { supported: false, reason: 'recording produced 0 bytes' };
+    return { supported: true, type, bytes: blob.blob.size, ms: window.__mrMs };
+  }
+
+  document.getElementById('run').onclick = async (e) => {
+    e.target.disabled = true;
+    e.target.textContent = 'Probing…';
+    out.hidden = false;
+    out.innerHTML = row('Running', 'WebCodecs…');
+
+    const wc = await probeWebCodecs();
+    out.innerHTML = row('Running', 'MediaRecorder…');
+    const mr = await probeMediaRecorder();
+
+    const kb = (n) => `${Math.round(n / 1024)} KB`;
+    out.innerHTML =
+      row('Device pixel ratio', window.devicePixelRatio || 1) +
+      row('Secure context', window.isSecureContext ? 'yes' : 'NO — APIs will fail',
+        window.isSecureContext ? 'ok' : 'bad') +
+      row('WebCodecs', wc.supported ? 'works' : 'unavailable', wc.supported ? 'ok' : 'bad') +
+      (wc.supported
+        ? row('· encoded', `${wc.chunks} chunks · ${kb(wc.bytes)} · ${wc.ms}ms · ~${wc.fps}fps`)
+        : row('· reason', wc.reason, 'dim')) +
+      row('MediaRecorder', mr.supported ? 'works' : 'unavailable', mr.supported ? 'ok' : 'bad') +
+      (mr.supported
+        ? row('· recorded', `${mr.type} · ${kb(mr.bytes)} · ${mr.ms}ms`)
+        : row('· reason', mr.reason, 'dim'));
+
+    // The real export prefers WebCodecs and falls back to MediaRecorder + server
+    // FFmpeg, so either one passing means this device can produce a video.
+    let cls = 'fail', text = 'This device cannot export. A mobile wizard would not work here.';
+    if (wc.supported) { cls = 'pass'; text = 'Exports locally via WebCodecs — the fast path.'; }
+    else if (mr.supported) { cls = 'partial'; text = 'Exports via the server path. Works, slower.'; }
+    verdictEl.className = `verdict ${cls}`;
+    verdictEl.textContent = text;
+
+    e.target.textContent = 'Run again';
+    e.target.disabled = false;
+  };
+})();
+</script>
+</body>
+</html>

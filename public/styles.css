@@ -1,0 +1,2954 @@
+/* ── Fonts ────────────────────────────────────────────────────────────────── */
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Instrument+Serif:ital,wght@0,400;1,400&family=Anton&family=Bebas+Neue&family=Oswald:wght@400;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Poppins:wght@400;700&family=Space+Mono:ital,wght@0,400;0,700&family=Permanent+Marker&family=Pixelify+Sans:wght@400;500&family=Leckerli+One&family=Amarante&family=Rubik+Dirt&family=Bitcount+Grid+Double&family=Honk&family=Modak&family=Quantico:wght@400;700&family=Raleway:ital,wght@0,400;0,700;1,400&family=Barlow+Condensed:wght@400;700&family=Abril+Fatface&family=Dancing+Script:wght@400;700&family=Lobster&family=Cormorant+Garamond:ital,wght@0,400;0,700;1,400&family=Caveat:wght@400;700&family=Bangers&family=Outfit:wght@400;700&family=Exo+2:ital,wght@0,400;0,700&family=Rubik+80s+Fade&family=Rubik+Beastly&family=Rubik+Broken+Fax&family=Rubik+Bubbles&family=Rubik+Burned&family=Rubik+Distressed&family=Rubik+Doodle+Shadow&family=Rubik+Doodle+Triangles&family=Rubik+Gemstones&family=Rubik+Glitch&family=Rubik+Glitch+Pop&family=Rubik+Iso&family=Rubik+Lines&family=Rubik+Maps&family=Rubik+Marker+Hatch&family=Rubik+Maze&family=Rubik+Microbe&family=Rubik+Mono+One&family=Rubik+Moonrocks&family=Rubik+Pixels&family=Rubik+Puddles&family=Rubik+Scribble&family=Rubik+Spray+Paint&family=Rubik+Storm&family=Rubik+Vinyl&family=Rubik+Wet+Paint&display=swap');
+
+/* ══════════════════════════════════════════════════════════════════════════
+   BOOTSTRAP VARIABLE OVERRIDES  (do all theming here, touch nothing else)
+══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --bs-font-sans-serif:    'Instrument Sans', sans-serif;
+  --bs-body-font-family:   var(--bs-font-sans-serif);
+  --bs-body-bg:            #f3f4f6;
+  --bs-body-color:         #16181d;
+  --bs-border-color:       #e8e9ee;
+
+  --bs-border-radius:      0;
+  --bs-border-radius-sm:   0;
+  --bs-border-radius-lg:   0;
+  --bs-border-radius-xl:   0;
+  --bs-border-radius-xxl:  0;
+  --bs-border-radius-pill: 0;
+
+  /* Bootstrap primary — wired directly to tv-accent so they never drift */
+  --bs-primary:            var(--tv-accent);
+  --bs-primary-rgb:        105, 59, 255;
+  --bs-dark:               #16181d;
+  --bs-dark-rgb:           22, 24, 29;
+  --bs-link-color:         #16181d;
+  --bs-link-color-rgb:     22, 24, 29;
+
+  --bs-btn-border-radius:  0;
+  --bs-btn-font-family:    var(--bs-font-sans-serif);
+
+  /* ── Design tokens ─────────────────────────────────────────────
+     Single source of truth — edit here, nowhere else.
+     Radius tier:  panel → container → element → micro
+  ─────────────────────────────────────────────────────────────── */
+  --tv-bg:          #f3f4f6;
+  /* The canvas area behind the artboard, deliberately DARKER than --tv-bg.
+     The artboard, the gap around it and the transport were all near-white, so
+     8px of #f3f4f6 between a white template and a white transport was
+     invisible — the spacing measured correct and read as none. A darker stage
+     is also what makes the artboard read as a page rather than as another
+     panel, which is how Canva and Figma frame their canvas. */
+  --tv-stage-bg:    #f5f5f5;
+  /* Frame around the canvas area. Kept as its own token so the weight can be
+     dialled without touching --tv-line (which edges every control in the app).
+     Raise the alpha to darken. */
+  --tv-stage-edge:  rgba(230, 230, 230, 0.792);
+  /* Dot grid on the canvas area. A pattern separates the artboard from its
+     surround far better than a flat tone does — the page reads as sitting ON
+     something, which is what Figma and Miro rely on. All three are tunable:
+     colour, spacing, and dot size. Set --tv-stage-dot to transparent for a
+     plain surface. */
+  --tv-stage-dot:    rgba(207, 207, 207, 0.792);
+  --tv-stage-dot-gap:  10px;
+  --tv-stage-dot-size: 1px;
+  --tv-surface:     #ffffff;
+  --tv-ink:         #16181d;
+  --tv-ink-soft:    #5b606b;
+  /* A third, lighter muted tier — disabled icons (eye-off, lock-off, drag
+     grip), unchecked checkbox tracks, small labels on a dark chip. Distinct
+     from --tv-ink-soft: that one is muted BODY TEXT, this is muted/inactive
+     UI CHROME, visibly lighter. Named while auditing Step 2's remaining
+     literals — #c2c5cf, #c8c8c6 and #a1a1aa were three near-identical
+     grays serving this same role with no token, the same drift Step 1
+     fixed for near-blacks. */
+  --tv-ink-faint:   #c2c5cf;
+  --tv-line:        #e8e9ee;
+  --tv-line-strong: #d9dbe2;
+  /* Border on a DARK surface (streaming-icon tile background is --tv-ink) —
+     --tv-line/--tv-line-strong are light-surface borders and don't apply
+     here. Single call site today; named so a second dark-chip component
+     doesn't reach for a fresh literal. */
+  --tv-line-on-dark: #2a2a2e;
+  --tv-track:       #ddddd8;   /* range input rail */
+  /* Retuned from #693bff to sit with the nav gradient. This is the SELECTION
+     colour app-wide — active tab, selected mask tile, focus ring, and now the
+     waveform window — so moving it moves all of them together, which is the
+     point: one "this is selected" colour, harmonised with the chrome. */
+  --tv-accent:      #2a2d36;   /* was #4c5bd4, and #693bff before that */
+  --tv-accent-soft: color-mix(in srgb, var(--tv-accent) 10%, white); /* auto-tracks accent */
+  --tv-danger:      #dc2626;
+
+  /* ── Top nav (gradient) ───────────────────────────────────────────────
+     The editor's one saturated surface, the way Canva uses its header: the
+     app frame is coloured so the artboard reads as the white page inside it.
+     Change these two stops and the whole nav follows — nothing else in the
+     app references them.
+       teal → blue   #334086 → #a3a8d8   (mine)
+       teal → blue   #12a8a0 → #2563eb   (default, Canva-adjacent)
+       sunset        #f4741f → #e0245e
+       deep ocean    #0e7490 → #1e3a8a
+       ink (no hue)  #16181d → #2a2d36
+
+     Now the ink pair. Note the consequence: --tv-accent was pulled to #2a2d36
+     to match, so SELECTION is no longer a colour — the waveform window, the
+     active tab and the selected mask tile all read as ink on ink. That is a
+     deliberate monochrome choice, not an oversight; if selection ever needs to
+     pop again, --tv-accent is the one value to change and everything follows. */
+  --tv-nav-from:    #16181d;
+  --tv-nav-to:      #2a2d36;
+  --tv-nav-ink:     #ffffff;
+  /* Controls sitting ON the gradient. Translucent white rather than fixed
+     hexes, so they hold up against either stop and against any gradient the
+     two tokens above are changed to. */
+  --tv-nav-ctl:        rgba(255,255,255,.09);   /* resting fill   */
+  --tv-nav-ctl-hover:  rgba(255,255,255,.18);   /* hover fill     */
+  --tv-nav-ctl-edge:   rgba(255,255,255,.15);   /* resting border */
+  --tv-nav-ctl-edge-hover: rgba(255,255,255,.34);
+  /* Label colour and weight are tokens because on a dark bar they are what
+     actually reads as "bold" — three sources stack (weight, pure-white text,
+     border strength) and only the fills used to be tunable. Pure #fff at 600
+     made every chip shout as loudly as Download. Slightly off-white at 500
+     keeps them legible while letting the one filled button carry emphasis. */
+  --tv-nav-ctl-ink:    rgba(255,255,255,.88);
+  --tv-nav-ctl-weight: 500;
+  /* Horizontal inset for drawer panel content. One value, one place — panels
+     must not each invent their own. Before this there were three (8/10/16px)
+     applied four different ways: section padding, child margin-inline, child
+     padding, and a Bootstrap p-3. */
+  /* On-canvas selection and hover. Deliberately NOT --tv-accent: the UI accent
+     is near-black so panel chrome stays quiet, but a near-black outline on the
+     artboard disappears against dark artwork and reads as part of the design
+     rather than as a tool. This is the one place that wants to be unmistakably
+     software. */
+  --tv-overlay-accent: #693bff;
+  /* Rail width. One value: the grid column reads it, so the rail cannot get
+     wider than the space reserved for it. Was 56px, which clipped "Templates"
+     — the longest label — by a pixel and left every label feeling packed. */
+  --tv-rail-w: 72px;
+  --tv-drawer-pad:  8px;
+  --tv-radius:      16px;      /* panel / card */
+  --tv-radius-md:   12px;      /* control container: tab bar, segment, nav row */
+  --tv-radius-sm:   11px;      /* interactive element: button, input, upload zone */
+  --tv-radius-xs:    8px;      /* micro / inner: icon btn, close, motion card */
+
+  /* Icon scale. lucide renders <svg>, which ignores font-size, so an icon with
+     no explicit size renders at lucide's 24px default — that is how the
+     toolbar, rail and download button ended up oversized. There are exactly
+     three sizes; anything else is an accident. */
+  --tv-icon-sm:     12px;      /* adornment: dropdown caret */
+  --tv-icon:        15px;      /* default: every button and control */
+  --tv-icon-lg:     20px;      /* standalone target: rail */
+
+  /* Transport waveform height. ONE source of truth: the CSS offset and the
+     canvas render both read this, so they cannot drift the way they just did
+     (40 hardcoded in the draw call, 50 assumed in the play-button offset). */
+  --tv-wave-h:      50px;
+  --tv-shadow:      0 1px 2px rgba(16,18,23,.04), 0 12px 32px -16px rgba(16,18,23,.18);
+
+  /* Local shorthand used in custom rules below */
+  /* Kept as a separate name only because 8 rules still reference it. It now
+     holds the SAME value as --tv-line (TJ settled the dark/light split in
+     favour of light), so it is a safe follow-up to fold into --tv-line. */
+  --border:  #e8e9ee;
+}
+
+/* Range thumb overrides — see slider section below for full rules */
+.form-range { accent-color: unset; }
+
+/* Switch/check accent */
+.form-check-input:checked { background-color: var(--tv-ink); border-color: var(--tv-ink); }
+.form-check-input:focus   { box-shadow: none; }
+.form-check-input, .form-check-label { cursor: pointer; }
+/* Prevent toggle+label from shrinking in flex rows next to a select */
+.form-check.form-switch { flex-shrink: 0; white-space: nowrap; }
+
+/* Unchecked switch/checkbox track — must be clearly visible against body-bg */
+.form-check-input { --bs-form-check-bg: var(--tv-ink-faint); }
+.form-switch { padding-left: 3.5em; }
+.form-switch .form-check-input { width: 3em; height: 1.5em; margin-left: -3.5em; }
+
+/* Uniform square buttons: B/I font toggles and rotate steppers */
+.btn-sq {
+  width: 32px; height: 32px; padding: 0 !important;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.rotate-stepper .btn { width: 32px; height: 32px; padding: 0; flex-shrink: 0; }
+
+/* Scene group (align row in Text panel) */
+.scene-group { margin-bottom: 0; }
+.scene-group-label { font-size: .75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--tv-ink-soft); margin-bottom: 4px; }
+.scene-group-row { display: flex; gap: 4px; }
+.scene-group-row .icon-btn {
+  flex: 1; height: 32px; border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+}
+.scene-group-row .icon-btn svg { width: 16px; height: 16px; }
+.scene-group-row .icon-btn:hover { border-color: var(--bs-body-color); background: var(--bs-body-bg); }
+
+/* B / I / color row in text layer cards */
+.layer-style-row { display: flex; align-items: center; justify-content: space-between; }
+.layer-align-row { display: flex; gap: 4px; margin-bottom: 8px; }
+
+/* Animate + Shadow toggles side-by-side in text layer cards */
+.layer-card-row { display: flex; align-items: center; justify-content: space-between; }
+
+/* Layer card action icons (duplicate + delete) */
+.layer-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.layer-action-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--tv-ink-soft);
+  transition: border-color .15s, color .15s;
+}
+.layer-action-btn:hover { border-color: var(--tv-ink); color: var(--tv-ink); }
+.layer-action-btn--danger:hover { border-color: var(--tv-danger); color: var(--tv-danger); }
+.layer-action-btn svg { width: 13px; height: 13px; }
+
+/* Breathing room inside control panels */
+.control-group { padding-bottom: 4px; }
+.slider-row { margin-bottom: 12px; }
+.slider-row:last-child { margin-bottom: 0; }
+.layer-card { padding: 0; }
+
+/* Nav footer action buttons */
+.editor-nav-preview .btn { font-size: .9rem; font-weight: 600; }
+
+/* Separator between control groups inside settings pane */
+/* .editor-settings-pane .control-group + .control-group { border-top: 1px solid var(--tv-line); } */
+#layerList { gap: 0 !important; }
+
+/* Style button row — 7 equal-width buttons spanning full panel width */
+
+/* Large color swatch in Style tab */
+.color-picker-btn--lg { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--border); cursor: pointer; }
+
+/* Slightly larger base text for the settings panel */
+.editor-settings-pane { font-size: .95rem; }
+.editor-settings-pane .text-muted.small,
+.editor-settings-pane .form-check-label { font-size: .875rem; }
+.editor-settings-pane .form-control,
+.editor-settings-pane .form-select,
+.editor-settings-pane textarea { font-size: 1rem; }
+
+/* Account and Help follow the same chrome system as the rest of the header.
+   They used to be transparent with a near-black hover border, which is why the
+   account control read as a different kind of button from Feedback and
+   Templates beside it. Reported.
+
+   !important is kept, not copied blindly: Bootstrap's .dropdown-toggle
+   :active / .show rules would otherwise win over these. */
+#authBtn, #helpBtn {
+  box-shadow: none !important;
+  background: var(--tv-surface) !important;
+  border-color: var(--tv-line) !important;
+  color: var(--tv-ink) !important;
+}
+#authBtn:hover, #authBtn:focus, #authBtn[aria-expanded="true"],
+#helpBtn:hover, #helpBtn:focus {
+  background: var(--tv-bg) !important;
+  border-color: var(--tv-line-strong) !important;
+}
+#authBtn:focus-visible, #helpBtn:focus-visible {
+  outline: 2px solid var(--tv-accent) !important;
+  outline-offset: 1px;
+}
+
+/* Scene top row: swatch + hex + actions all on one baseline */
+.scene-color-row { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+.scene-bg-picker-value { font-size: .875rem; font-family: monospace; color: var(--bs-body-color); }
+
+/* [hidden] wins over any display property */
+[hidden] { display: none !important; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   HEADER  (Bootstrap navbar handles flex, bg, border — only override height)
+══════════════════════════════════════════════════════════════════════════ */
+/* v0 nav links and version pill */
+.tv-navlink {
+  color: var(--tv-ink-soft); font-size: 1rem; font-weight: 500;
+  text-decoration: none; padding: 0.35rem 0.2rem; cursor: pointer;
+}
+.tv-navlink:hover { color: var(--tv-ink); }
+.tv-ver-pill {
+  font-size: .68rem; font-weight: 600; color: var(--tv-ink-soft);
+  background: var(--tv-bg); border: 1px solid var(--tv-line);
+  border-radius: 999px; padding: 1px 8px;
+}
+
+/* v0 frosted glass top bar */
+header {
+  flex-shrink: 0;
+  background: rgba(255,255,255,.8);
+  backdrop-filter: saturate(1.4) blur(14px);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  border-bottom: 1px solid var(--tv-line);
+  position: sticky; top: 0; z-index: 100;
+}
+#headerNav { font-size: .875rem; }
+.nav-hint { font-size: .78rem; color: var(--tv-ink-soft); }
+#navPreviewBtn { min-width: 108px; justify-content: center; }
+#navPreviewBtn .nav-preview-label { font-variant-numeric: tabular-nums; }
+.brand-mark { width: 18px; height: 18px; display: block; flex: 0 0 auto; }
+.brand-subtitle { font-size: .625rem; }
+.header-compact,
+.header-compact .btn,
+.header-compact .nav-link { font-size: .75rem; }
+/* Brand logo mark — v0 style */
+.tv-brand-mark {
+  width: 32px; height: 32px; border-radius: var(--tv-radius-xs);
+  display: grid; place-items: center;
+  background: var(--tv-ink); color: #fff; font-size: 17px; flex-shrink: 0;
+}
+.tv-brand-name { font-weight: 700; font-size: 1.05rem; color: var(--tv-ink); }
+/* The real logo lockup (icon + wordmark, one SVG) replacing the placeholder
+   .tv-brand-mark square + .tv-brand-name text. Its wordmark is drawn white,
+   so it's only ever placed on #appHeader's dark gradient — every page that
+   renders this shared header. */
+.tv-brand-logo { height: 22px; width: auto; display: block; }
+
+/* Was four copies of an inline style="...background:white". Inline colours
+   cannot be overridden by a theme, so this had to become a class before dark
+   mode was even possible. */
+.tv-account-menu {
+  min-width: 200px; font-size: .875rem;
+  border-radius: var(--tv-radius-md);
+  border-color: var(--tv-line);
+  background: var(--tv-surface);
+}
+
+/* Download button icon: outline normally, fill on hover */
+#genBtn .gen-icon-hover { display: none; }
+#genBtn:hover .gen-icon-default { display: none; }
+#genBtn:hover .gen-icon-hover { display: inline; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   APP SHELL  (3-column CSS grid: nav | canvas | settings)
+══════════════════════════════════════════════════════════════════════════ */
+body { overflow: hidden; height: 100dvh; }
+.app  { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; transition: opacity 0.15s ease; }
+body.auth-pending .app { opacity: 0; pointer-events: none; }
+.main {
+  flex: 1;
+  display: grid;
+  /* rail | drawer | canvas | settings.
+     The drawer column is `auto`, so a collapsed drawer (width 0, via
+     Bootstrap's .collapse-horizontal) contributes nothing and the canvas
+     simply gets the space. That is what makes the drawer PUSH rather than
+     overlay — nothing is ever drawn on top of the artboard. */
+  grid-template-columns: var(--tv-rail-w) auto 1fr;
+  /* Flush: no gap, no padding. Panes meet on 1px seams instead of floating as
+     cards, which is what both Canva and Polotno do and what makes the canvas
+     the only thing with room. */
+  gap: 0;
+  padding: 0;
+  background: var(--tv-bg);
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Layout-transparent wrappers — children become direct grid items */
+.controls-col { display: contents; }
+.editor-shell { display: contents; }
+
+/* Panel card. The editor shell no longer uses these — its panes are flush and
+   seamed (see below) — but .tv-panel is still the card elsewhere. */
+.tv-panel,
+.editor-settings-pane,
+.preview-col {
+  background: var(--tv-surface);
+  border: 1px solid var(--tv-line);
+  border-radius: var(--tv-radius);
+  box-shadow: var(--tv-shadow);
+}
+
+/* ── Docked shell: rail | drawer | canvas | settings ──────────────
+   Nothing here overlays the artboard. The rail is always visible; the drawer
+   takes width from the grid when open and gives it back when closed. */
+/* ── Flush shell: one seam per boundary ──────────────────────────────
+   Each pane owns only its RIGHT edge, so where two panes meet there is a
+   single 1px line rather than two abutting borders reading as 2px. */
+.editor-rail,
+.editor-drawer .drawer-pane,
+.preview-col,
+/* Every pane INSIDE the drawer too. .editor-settings-pane still matched the
+   panel-card rule, so scene/layer settings rendered as a rounded, shadowed
+   box inset inside the drawer — a card within a card, 1px narrower than its
+   container. Reported. */
+.editor-drawer .drawer-section {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+/* Every drawer panel gets its inset from here. A new panel writes no padding
+   rule at all; it writes content, and full-bleed children pull back with
+   .drawer-bleed below. */
+.editor-drawer .drawer-section { padding-inline: var(--tv-drawer-pad); }
+/* Panels that inset INTERNALLY rather than at the section — Bootstrap p-3 on
+   scene and mask, px-2 on the tab list, per-row padding in the layer list.
+   Adding section padding on top would double their inset, so they opt out
+   until each is migrated to the token. Named explicitly so the list is a
+   visible to-do rather than an invisible inconsistency. */
+.editor-drawer .drawer-section[data-section="layers"],
+.editor-drawer .drawer-section[data-section="scene"],
+.editor-drawer .drawer-section[data-section="settings"],
+.editor-drawer .drawer-section[data-section="mask"],
+.editor-drawer .drawer-section[data-section="media"],
+.editor-drawer .drawer-section[data-section="shapes"],
+.editor-drawer .drawer-section[data-section="elements"],
+.editor-drawer .drawer-section[data-section="icons"] { padding-inline: 0; }
+/* Opt a child out of the panel inset, for grids and lists that should run to
+   the panel edges. */
+.drawer-bleed { margin-inline: calc(var(--tv-drawer-pad) * -1); }
+
+.editor-rail,
+.editor-drawer .drawer-pane { border-right: 1px solid var(--tv-line); }
+/* Panels sit on the same surface as the top nav. They were transparent, so
+   they showed the grey --tv-bg behind and read as a different material. */
+.editor-drawer .drawer-pane { background: var(--tv-surface); }
+
+.editor-rail {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: .25rem;
+  padding: .5rem .375rem;
+  overflow-y: auto;
+  background: var(--tv-surface);
+}
+.editor-rail .rail-btn {
+  --bs-btn-padding-y: .5rem;
+  --bs-btn-padding-x: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .125rem;
+  border: 0;
+  background: transparent;
+  color: var(--tv-ink-soft);
+  border-radius: var(--tv-radius-xs);
+  font-size: .625rem;
+  font-weight: 500;
+  line-height: 1.2;
+  padding: .5rem .125rem;
+  cursor: pointer;
+}
+.editor-rail .rail-btn i { font-size: 1.05rem; }
+.editor-rail .rail-btn:hover { background: var(--tv-bg); color: var(--tv-ink); }
+.editor-rail .rail-btn[aria-expanded="true"] { background: var(--tv-accent); color: #fff; }
+.editor-rail .rail-btn:focus-visible { outline: 2px solid var(--tv-accent); outline-offset: -2px; }
+.editor-rail .rail-divider { width: 100%; margin: .25rem 0; border: 0; border-top: 1px solid var(--tv-line, rgba(255, 255, 255, .1)); }
+
+.editor-drawer {
+  grid-column: 2;
+  grid-row: 1;
+  min-height: 0;
+}
+/* Bootstrap's .collapse-horizontal animates width on the collapsing element,
+   so the inner pane needs a fixed width or the content reflows mid-animation. */
+.editor-drawer .drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .75rem .875rem .5rem;
+  flex: none;
+}
+.editor-drawer .drawer-head { justify-content: flex-start; }
+.editor-drawer .drawer-close { margin-left: auto; }
+.editor-drawer .drawer-scroll { overflow-y: auto; }
+/* Moved out of the layer card into its own panel view, so the 25 tiles stop
+   pushing Blend and Fit below the fold. */
+#drawerMaskHost .mask-collapse > summary { display: none; }
+#drawerMaskHost .mask-collapse { border: 0; padding: 0; }
+
+.editor-drawer .drawer-title {
+  font-size: .8125rem;
+  font-weight: 650;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* One close button for the whole app — the drawer and every modal.
+   Modals previously used Bootstrap's .btn-close, which draws its X as a
+   background-image. Our hover rule set the `background` SHORTHAND, which
+   resets background-image to none, so the X vanished on hover in all 14
+   modals. Owning the markup (a lucide <i>) removes that whole failure mode
+   and puts modal closes on the same icon library as everything else. */
+.tv-close,
+.editor-drawer .drawer-close {
+  border: 0;
+  background: transparent;
+  color: var(--tv-ink-soft);
+  border-radius: var(--tv-radius-xs);
+  width: 1.75rem; height: 1.75rem;
+  display: grid; place-items: center;
+  padding: 0;
+  cursor: pointer;
+  flex: none;
+}
+/* Bootstrap's .btn-close carried `margin: -.5rem -.5rem -.5rem auto`, and it
+   was that auto left margin — not the header's flex rule — pushing the close
+   to the right edge. Replacing the markup dropped it, so the X sat against the
+   title. Restored explicitly, since .modal-header only lays out two children
+   when there happen to be exactly two. */
+.modal-header .tv-close { margin-left: auto; }
+
+.tv-close:hover,
+.editor-drawer .drawer-close:hover { background: var(--tv-bg); color: var(--tv-ink); }
+.tv-close:focus-visible,
+.editor-drawer .drawer-close:focus-visible { outline: 2px solid var(--tv-accent); outline-offset: -2px; }
+
+.editor-drawer .drawer-pane {
+  width: 340px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+/* The drawer carries BOTH the scene nav and the selected-layer settings.
+   One column, one collapse, and a class decides which pane is showing —
+   rather than two collapses fighting over the same grid cell.
+
+   Desktop only. Mobile has no drawer and no pane switching, and applying the
+   swap there hid the settings pane outright — a blank editor. */
+@media (min-width: 641px) {
+  /* One drawer, three panes: layers, scene, selected-layer settings. Exactly
+     one shows. Generic rather than a rule per pair — that was already awkward
+     at two panes and would be six at three. */
+  .editor-drawer .drawer-section { display: none; }
+  .editor-drawer[data-pane="layers"]   .drawer-section[data-section="layers"],
+  .editor-drawer[data-pane="scene"]    .drawer-section[data-section="scene"],
+  .editor-drawer[data-pane="media"]    .drawer-section[data-section="media"],
+  .editor-drawer[data-pane="shapes"]   .drawer-section[data-section="shapes"],
+  .editor-drawer[data-pane="elements"] .drawer-section[data-section="elements"],
+  .editor-drawer[data-pane="icons"]    .drawer-section[data-section="icons"],
+  .editor-drawer[data-pane="templates"] .drawer-section[data-section="templates"],
+  .editor-drawer[data-pane="text"]     .drawer-section[data-section="text"],
+  .editor-drawer[data-pane="waveform"] .drawer-section[data-section="waveform"],
+  .editor-drawer[data-pane="mask"]     .drawer-section[data-section="mask"],
+  .editor-drawer[data-pane="settings"] .drawer-section[data-section="settings"] {
+    display: flex;
+    /* COLUMN. Without a direction this defaulted to row, which made every
+       panel inside a flex item sized to its own content — the scene panel
+       came out 234px wide in a 340px drawer. Reported as "panels don't take
+       the full width". */
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+}
+
+.editor-layers-pane {
+  flex-direction: column;
+  overflow: hidden;
+  padding-top: .75rem;
+  font-size: .875rem;
+}
+.editor-layers-pane .editor-layer-list { flex: 1; min-height: 0; overflow-y: auto; }
+/* A layer list is only useful if you can read the names. The grip is the
+   widest thing here that carries the least information, so it gives up the
+   space rather than the label. */
+.editor-layers-pane .editor-nav-layer { padding-left: .25rem; padding-right: .25rem; }
+.editor-layers-pane .tv-grip { margin-right: 0; }
+
+.preview-col {
+  grid-column: 3;
+  grid-row: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative; /* positioning context for .zoom-hud */
+}
+.editor-nav-pane {
+  grid-column: auto;
+  grid-row: auto;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-size: .875rem;
+}
+.editor-settings-pane {
+  grid-column: auto;
+  grid-row: 1;
+  overflow-y: auto;
+  min-width: 0;
+}
+
+/* What is left of the retired canvas toolbar row: a host for nodes that
+   mobile/compat code still moves things into. No chrome, no height, and no
+   space taken on desktop — the ~48px it used to cost the artboard is the
+   point of removing it. placeStatusElements() may unhide it on narrow
+   viewports by moving the quota badge in. */
+.preview-compat-host { display: none; }
+.preview-toolbar-label {
+  font-size: .72rem; font-weight: 700; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--tv-ink-soft);
+}
+.preview-format-pill {
+  font-size: .8rem; font-weight: 600; color: var(--tv-ink-soft);
+  background: rgba(255,255,255,.85); backdrop-filter: blur(8px);
+  border: 1px solid var(--tv-line); border-radius: 999px;
+  padding: 0.3rem 0.8rem; line-height: 1.4;
+  cursor: pointer; transition: background .15s, color .15s;
+}
+button.preview-format-pill:hover { background: rgba(255,255,255,1); color: var(--tv-ink); }
+.preview-format-pills { display: flex; align-items: center; gap: 8px; }
+/* Hide old toolbar actions — nav has Preview/Export buttons */
+#toolbarActions { display: none; }
+.preview-format-host { display: none; }
+/* Canvas stage — Figma-style checkerboard behind the artboard.
+   `place-items: safe center` rather than plain `center`: once the artboard is
+   zoomed larger than this box, plain centering pins the overflow to BOTH
+   sides and the top/left of the artboard becomes unreachable by scrolling.
+   The `safe` keyword falls back to start-alignment in exactly that case. */
+.preview-stage {
+  flex: 1;
+  display: grid;
+  place-items: safe center;
+  /* Horizontal padding only. The vertical breathing room lives on .stage-wrap
+     as a MARGIN instead, because a scroll container's padding-bottom does not
+     hold overflowing content off its far edge: once the artboard is taller
+     than the stage (any zoom past Fit), `safe center` falls back to
+     top-alignment, the top padding survives and the bottom padding is simply
+     skipped — so the artboard ran straight into the transport. A margin on
+     the child is part of the scrollable extent, so it holds at every zoom. */
+  padding: 0 .5rem;
+  overflow: auto;
+  /* Reserve the scrollbar's width at all times. Without it, zooming in adds a
+     scrollbar which shrinks clientWidth, which changes the computed fit size,
+     which can remove the scrollbar again — a visible oscillation. */
+  scrollbar-gutter: stable;
+  min-height: 0;
+  position: relative;
+  /* Flat grey, not a checkerboard. The checker said "this is transparent",
+     but a scene almost always has a background layer, so it was reading as
+     texture competing with the artboard rather than as information. */
+  background-color: var(--tv-bg);
+}
+/* The checkerboard is a hint that the surround isn't part of the export, so it
+   should stay put while the artboard scrolls over it. */
+
+/* Zoom HUD. Absolutely positioned against .preview-col rather than living
+   inside .preview-stage: the stage is the scroll container, and anything
+   placed in its grid cell gets laid out against the ARTBOARD's box, so at
+   150% zoom an `align-self: end` HUD ends up 2880px down and scrolls out of
+   sight. Anchoring to the non-scrolling parent keeps it put. */
+.zoom-hud {
+  position: absolute;
+  right: .75rem;
+  /* Clears the transport at the bottom of this column. This was a hardcoded
+     px value measured against the strip's height at the time, and it silently
+     went stale every time the strip changed — most recently overlapping it
+     when the waveform went 36px -> 50px. --tv-transport-h is published by JS
+     from the element's real height, so the HUD can no longer drift into it. */
+  bottom: calc(var(--tv-transport-h, 89px) + .5rem);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: .125rem;
+  padding: .1875rem;
+  border-radius: 999px;
+  background: var(--tv-surface);
+  border: 1px solid var(--tv-border, rgba(16,18,23,.1));
+  box-shadow: 0 4px 16px -6px rgba(16,18,23,.35);
+}
+.zoom-hud button {
+  border: 0;
+  background: transparent;
+  color: var(--tv-ink);
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  font-size: .9rem;
+  line-height: 1;
+}
+.zoom-hud button:hover { background: rgba(16,18,23,.06); }
+.zoom-hud button:disabled { opacity: .35; cursor: default; background: transparent; }
+.zoom-hud .zoom-level {
+  min-width: 3.25rem;
+  text-align: center;
+  font-size: .72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--tv-ink-soft);
+  cursor: pointer;
+  user-select: none;
+  padding: 0 .125rem;
+}
+.zoom-hud .zoom-level:hover { color: var(--tv-ink); }
+.stage-wrap { grid-area: 1 / 1; }
+
+/* The space-to-pan / middle-drag rules that lived here are gone: fit is the
+   maximum zoom, so the artboard never exceeds its pane and there is nothing to
+   pan. See maxZoomFactor in main.js. */
+/* overflow is VISIBLE, not hidden: the selection overlay deliberately extends
+   past the artboard so handles stay reachable when a layer hangs off the edge.
+   Nothing here relies on clipping for correctness — the real canvas is exactly
+   the wrap's size and now carries its own border-radius, and the safe-zone
+   overlay is inset:0. Content is still clipped to the frame,
+   because the render canvas simply has no pixels outside it. */
+/* No drop shadow. The artboard is the document, not a floating card — the
+   shadow made it read as a panel hovering over the app, and it fought the
+   flush shell. The inset hairline stays: it separates a white artboard from
+   the light stage behind it, which the shadow was also doing. */
+/* Asymmetric, not margin-block: .5rem. This margin is not breathing room
+   any more, it is reserved real estate — stageFitSize() in main.js reads it
+   live and subtracts it from the fit calculation, so Fit never grows into
+   it. Top holds the floating toolbar's primary bar (44px pill + gap +
+   slack), bottom holds the smaller lock/duplicate/delete pill. Values are
+   provisional — sized against today's .fabric-toolbar heights, expected to
+   be retuned once the expanded floating toolbar (editor-chrome-redesign
+   Phase C) exists to measure against for real. */
+.stage-wrap      { position: relative; background: var(--tv-ink); flex-shrink: 0; border-radius: 0; overflow: visible; margin-top: 72px; margin-bottom: 56px; box-shadow: 0 0 0 1px rgba(16,18,23,.10) inset; }
+.stage-wrap canvas { display: block; width: 100%; height: 100%; }
+/* Fabric.js wraps #fabricOverlayCanvas in its own .canvas-container div (plus a
+   duplicate upper-canvas for interaction) the moment `new fabric.Canvas(...)` runs,
+   inserting that wrapper into #stageWrap in place of the original element. Fabric
+   sizes the container and both generated canvases to the logical (unscaled) pixel
+   dimensions via inline styles, so the positioning/scaling rules have to target the
+   wrapper Fabric creates, not the original canvas id. */
+/* The overlay canvas now spans the whole PREVIEW PANE (the checkerboard area)
+   rather than the artboard, so a selection box can never be clipped by the
+   edge of its own bitmap — see overlayViewport() in fabric-overlay.js. Fabric
+   sizes the container and its canvases inline in px, which is exactly what we
+   want here (they are denominated in screen pixels), so this rule only has to
+   place it and stop the old 100%-of-wrap sizing from applying. */
+.preview-col > .canvas-container {
+  position: absolute !important;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  pointer-events: auto;
+}
+
+/* The real render canvas stays exactly the artboard and now carries the
+   rounded corners the wrap used to clip for it. It must stay IN FLOW — the
+   wrap has no explicit size, deriving it from aspect-ratio against this
+   child, so taking the canvas out of flow collapses the whole stage to 0x0. */
+#stageWrap > #stage { border-radius: inherit; }
+.r-square   { aspect-ratio: 1/1;   max-height: 100%; max-width: 100%; }
+.r-portrait { aspect-ratio: 4/5;  max-height: 100%; max-width: 100%; }
+.r-story    { aspect-ratio: 9/16; max-height: 100%; max-width: 100%; }
+.r-wide     { aspect-ratio: 16/9; max-height: 100%; max-width: 100%; }
+
+/* Fabric overlay floating toolbar — small pill (lock/duplicate/delete) that
+   follows the active Fabric proxy selection. Positioned in JS (fabric-overlay.js)
+   as raw left/top px relative to #stageWrap, mirroring the .floating-toolbar
+   pattern validated in test-fabric-in-app.html. */
+.fabric-toolbar {
+  position: absolute; transform: translateX(-50%); z-index: 20;
+  display: none; align-items: center; gap: 2px;
+  background: var(--tv-surface); border: 1px solid var(--tv-line-strong); border-radius: 999px;
+  padding: 4px; box-shadow: 0 6px 18px -6px rgba(16,18,23,.25);
+}
+.fabric-toolbar button {
+  width: 30px; height: 30px; border: none; background: transparent; border-radius: 999px;
+  display: grid; place-items: center; color: var(--tv-ink-soft); cursor: pointer; font-size: .9rem;
+}
+.fabric-toolbar button:hover { background: var(--tv-bg); color: var(--tv-ink); }
+.fabric-toolbar button[hidden] { display: none; }
+
+/* Safe zone overlay */
+.safe-zone-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
+.sz-band {
+  position: absolute; left: 0; right: 0;
+  background: rgba(255, 50, 50, 0.22);
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 3px;
+  border-bottom: 1px dashed rgba(255, 90, 90, 0.65);
+}
+.sz-band-bottom {
+  bottom: 0; top: auto;
+  border-bottom: none; border-top: 1px dashed rgba(255, 90, 90, 0.65);
+  align-items: flex-start; padding-top: 3px;
+}
+.sz-label { font-size: 9px; color: rgba(255,255,255,0.7); letter-spacing: 0.05em; line-height: 1; }
+.r-square   .sz-band           { height: 5%;  }
+.r-portrait .sz-band           { height: 8%;  }
+.r-story    .sz-band-top       { height: 14%; }
+.r-story    .sz-band-bottom    { height: 20%; }
+
+#hint { font-size: .75rem; line-height: 1.4; transition: color .15s; }
+#hint:empty { display: none; }
+#hint.hint--error  { color: var(--tv-danger); }
+#hint.hint--success { color: #16a34a; }
+
+/* Focus-visible rings for all custom interactive elements */
+.btn-info-icon {
+  background: none; border: none; padding: 0 0 0 3px;
+  font-size: 0.72rem; color: var(--tv-ink-soft); cursor: pointer;
+  line-height: 1; vertical-align: middle;
+}
+.btn-info-icon:hover { color: var(--tv-ink); }
+
+/* ── Tooltip & Popover theme ─────────────────────────────────── */
+.tooltip {
+  --bs-tooltip-bg: var(--tv-surface);
+  --bs-tooltip-color: var(--tv-ink);
+  z-index: 9990 !important;
+}
+.tooltip-inner {
+  border: 1px solid var(--tv-ink);
+  font-size: 0.78rem;
+  text-align: left;
+}
+.tooltip .tooltip-arrow { display: none; }
+
+.popover {
+  --bs-popover-bg: var(--tv-surface);
+  --bs-popover-border-color: var(--tv-line);
+  --bs-popover-body-color: var(--tv-ink);
+  --bs-popover-body-font-size: 0.82rem;
+  border: 1px solid var(--tv-line) !important;
+  border-radius: var(--tv-radius-sm) !important;
+  box-shadow: var(--tv-shadow);
+  overflow: hidden;
+  z-index: 9988 !important;
+}
+.popover .popover-arrow { display: none; }
+.popover-header {
+  background: var(--tv-surface); color: var(--tv-ink-soft);
+  border-bottom: 1px solid var(--tv-line);
+  font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; font-weight: 700;
+  padding: .6rem .85rem;
+}
+.popover-body { padding: 6px; }
+
+/* ── Modals — v0 rounded cards ─────────────────────────────────── */
+.modal-content {
+  background: var(--tv-surface);
+  border: 1px solid var(--tv-line);
+  border-radius: var(--tv-radius) !important;
+  box-shadow: 0 24px 60px -20px rgba(16,18,23,.45);
+  overflow: hidden;
+}
+.modal-header { padding: 1.15rem 1.25rem .5rem; }
+.modal-body   { padding: .85rem 1.25rem; }
+.modal-footer { padding: .65rem 1.25rem 1.15rem; gap: .5rem; }
+.modal-footer > * { margin: 0; }
+.modal-title  { color: var(--tv-ink); }
+/* .btn-close is gone from our modals — see .tv-close. Kept as a safety net for
+   any Bootstrap-owned close we do not author (offcanvas, toasts): background-
+   COLOR, never the shorthand, or the X image is wiped. */
+.modal .btn-close { border-radius: var(--tv-radius-xs); padding: .55rem; transition: background-color .12s; }
+.modal .btn-close:hover { background-color: var(--tv-bg); }
+/* Rounded input group inside modals (global bs radius is forced to 0) */
+.modal .input-group > .form-control {
+  border-top-left-radius: var(--tv-radius-sm) !important;
+  border-bottom-left-radius: var(--tv-radius-sm) !important;
+}
+.modal .input-group > .btn:last-child {
+  border-top-right-radius: var(--tv-radius-sm) !important;
+  border-bottom-right-radius: var(--tv-radius-sm) !important;
+}
+/* Help-modal callout box */
+.tv-callout {
+  background: var(--tv-bg);
+  border: 1px solid var(--tv-line);
+  border-radius: var(--tv-radius-sm);
+}
+
+/* Danger button — matches tv-btn-ink/ghost family */
+.tv-btn-danger {
+  background: var(--tv-danger); color: #fff !important; border: 1px solid var(--tv-danger);
+  border-radius: var(--tv-radius-sm) !important; font-weight: 600;
+}
+.tv-btn-danger:hover { background: color-mix(in srgb, var(--tv-danger) 80%, var(--tv-ink)); color: #fff !important; }
+
+/* .timeline-wrap {  border: 1px solid var(--tv-line); } */
+.timeline-wrap canvas { display: block; width: 100%; }
+/* Progress bar only visible during active export */
+.progress-bar      { height: 3px; background: var(--border); display: none; margin-bottom: 8px; }
+.progress-bar.active { display: block; }
+.progress-bar-fill { height: 100%; background: var(--tv-ink); width: 0; transition: width .2s; }
+
+.editor-nav-menu      { flex: 1; display: flex; flex-direction: column; overflow-y: auto; }
+.editor-nav-preview   { padding: 0.75rem; border-top: 1px solid var(--tv-line); flex-shrink: 0; }
+.editor-nav-status    { padding: 4px 0.75rem 8px; flex-shrink: 0; }
+
+/* kept in .preview-dock rule above */
+
+/* Format host section */
+#editorNavFormatHost { padding: 0.75rem; flex-shrink: 0; }
+
+/* ── v0 Segmented control ── */
+.tv-segment {
+  display: inline-flex; gap: 3px; padding: 3px;
+  background: rgba(0,0,0,.06); border-radius: var(--tv-radius-md);
+}
+.tv-segment.w-100 { display: flex; }
+.tv-segment .seg-btn {
+  flex: 1 1 0; border: 0; background: transparent; color: var(--tv-ink-soft);
+  font-weight: 500; font-size: .85rem; padding: 0.4rem 0.85rem;
+  border-radius: calc(var(--tv-radius-md) - 3px); transition: all .14s; white-space: nowrap; cursor: pointer;
+  font-family: var(--bs-font-sans-serif);
+}
+.tv-segment .seg-btn:hover { color: var(--tv-ink); }
+.tv-segment .seg-btn.active,
+.tv-segment .seg-btn[aria-pressed="true"] {
+  background: var(--tv-surface); color: var(--tv-ink); font-weight: 600;
+  box-shadow: 0 1px 3px rgba(16,18,23,.12), 0 2px 8px -4px rgba(16,18,23,.18);
+}
+.tv-segment .seg-btn.seg-icon { padding: 0.4rem 0.55rem; display: flex; align-items: center; justify-content: center; }
+.tv-segment .seg-btn.seg-icon svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+/* ── v0 Tab bar (BG / Adjust / Motion / FX) ── */
+.tv-tabs {
+  display: flex; gap: 4px; padding: 5px;
+  background: var(--tv-bg); border: 1px solid var(--tv-line); border-radius: var(--tv-radius-md);
+  margin-bottom: 1.25rem;
+}
+.tv-tabs .tab-btn {
+  flex: 1 1 0; border: 0; background: transparent; color: var(--tv-ink-soft);
+  font-weight: 600; font-size: 1rem; padding: .5rem; border-radius: var(--tv-radius-xs);
+  transition: all .14s; white-space: nowrap; cursor: pointer;
+  font-family: var(--bs-font-sans-serif);
+}
+.tv-tabs .tab-btn:hover { color: var(--tv-ink); }
+.tv-tabs .tab-btn.active { background: var(--tv-ink); color: #fff; box-shadow: 0 8px 18px -10px rgba(16,18,23,.8); }
+
+/* ── v0 Buttons ── */
+.tv-btn-ink {
+  background: var(--tv-ink); color: #fff; border: 1px solid var(--tv-ink);
+  border-radius: var(--tv-radius-sm) !important; font-weight: 600;
+}
+.tv-btn-ink:hover, .tv-btn-ink:focus { background: #000; color: #fff; border-color: #000; }
+.tv-btn-ghost {
+  background: var(--tv-surface); color: var(--tv-ink); border: 1px solid var(--tv-line-strong);
+  border-radius: var(--tv-radius-sm) !important; font-weight: 600;
+}
+.tv-btn-ghost:hover, .tv-btn-ghost:focus { background: var(--tv-bg); border-color: var(--tv-ink-soft); color: var(--tv-ink); }
+
+/* ── v0 Section label ── */
+.tv-section-label,
+.settings-section-label {
+  font-size: .72rem; font-weight: 700; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--tv-ink-soft); display: block;
+}
+
+/* ── v0 Nav rows — Song, Scene, and layer items ── */
+.tv-row {
+  display: flex; align-items: center; gap: 0.7rem; width: 100%;
+  border: 1px solid transparent; background: transparent;
+  border-radius: var(--tv-radius-md); padding: 0.62rem 0.7rem;
+  color: var(--tv-ink); font-weight: 500; font-size: 0.92rem;
+  text-align: left; cursor: pointer; font-family: var(--bs-font-sans-serif);
+  transition: background .12s, border-color .12s;
+}
+.tv-row:hover { background: var(--tv-bg); }
+.tv-row .flex-grow-1 { min-width: 0; }
+.editor-nav-rename-input { width: 100%; padding: 0 0.3rem; height: 1.6rem; font-size: 0.92rem; font-weight: 500; }
+.tv-row.is-active {
+  background: var(--tv-accent-soft);
+  border-color: color-mix(in srgb, var(--tv-accent) 35%, transparent);
+}
+.tv-row .tv-row-ic { background: var(--tv-bg); color: var(--tv-ink); }
+.tv-row.is-active .tv-row-ic { background: var(--tv-surface); color: var(--tv-accent); }
+
+/* ── v0 Eye button ── */
+.tv-eye {
+  border: 0; background: transparent; color: var(--tv-ink-soft);
+  border-radius: var(--tv-radius-xs); width: 30px; height: 30px;
+  display: grid; place-items: center; flex-shrink: 0; cursor: pointer;
+}
+.tv-eye:hover { background: var(--tv-bg); color: var(--tv-ink); }
+.tv-eye.off { color: var(--tv-ink-faint); }
+
+/* ── v0 Lock button ── */
+.tv-lock {
+  border: 0; background: transparent; color: var(--tv-ink-soft);
+  border-radius: var(--tv-radius-xs); width: 30px; height: 30px;
+  display: grid; place-items: center; flex-shrink: 0; cursor: pointer;
+}
+.tv-lock:hover { background: var(--tv-bg); color: var(--tv-ink); }
+/* Locked matches hidden (.tv-eye.off): both mean "this layer is not
+   currently in play", so they should read as the same kind of state
+   rather than one shouting and the other whispering. */
+.tv-lock.on { color: var(--tv-ink-faint); }
+
+/* ── Per-row overflow ("⋯") menu ── matches eye/lock so the trio reads as one
+   control cluster. The wrapper is a Bootstrap .dropdown, so it can't be
+   flex-sized like a bare button — size the button, let the wrapper be inline. */
+.editor-nav-kebab { flex-shrink: 0; line-height: 0; }
+.tv-kebab {
+  border: 0; background: transparent; color: var(--tv-ink-soft);
+  border-radius: var(--tv-radius-xs); width: 30px; height: 30px;
+  display: grid; place-items: center; flex-shrink: 0; cursor: pointer;
+}
+.tv-kebab:hover, .tv-kebab[aria-expanded="true"] { background: var(--tv-bg); color: var(--tv-ink); }
+
+/* Same polish as the audio-source / account menus: a rounded surface card with
+   padded rows, and the destructive item carries the same soft-red tint the
+   audio "Delete track" row uses (.audio-source-item.is-destructive). */
+.editor-nav-kebab-menu {
+  min-width: 11rem; padding: .3rem;
+  border-radius: var(--tv-radius-md); border-color: var(--tv-line);
+  background: var(--tv-surface);
+}
+.editor-nav-kebab-menu .dropdown-item {
+  display: flex; align-items: center; gap: .5rem;
+  padding: .5rem .6rem; border-radius: var(--tv-radius-xs);
+  font-size: .875rem; font-weight: 500;
+}
+.editor-nav-kebab-menu .dropdown-item i { flex: none; width: 16px; height: 16px; }
+.editor-nav-kebab-menu .dropdown-item.text-danger { color: var(--tv-danger); }
+.editor-nav-kebab-menu .dropdown-item.text-danger:hover,
+.editor-nav-kebab-menu .dropdown-item.text-danger:focus {
+  color: var(--tv-danger);
+  background: color-mix(in srgb, var(--tv-danger) 10%, transparent);
+}
+
+/* ── v0 Drag grip ── */
+.tv-grip { color: var(--tv-ink-faint); cursor: grab; font-size: 1rem; line-height: 1; }
+
+/* ── Nav section headers ── */
+.tv-nav-section-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 12px 6px; flex-shrink: 0;
+}
+
+/* ── Tab list (flex column of tv-row items) ── */
+.editor-tab-list { display: flex; flex-direction: column; flex-shrink: 0; gap: 6px;}
+
+/* Add layer button (+ in elements header) */
+.editor-add-layer-btn {
+  display: grid; place-items: center;
+  width: 28px; height: 28px; flex-shrink: 0;
+  background: none; border: none;
+  color: var(--tv-ink-soft); cursor: pointer; font-size: .95rem; padding: 0; border-radius: var(--tv-radius-xs);
+}
+.editor-add-layer-btn:hover { color: var(--tv-ink); background: var(--tv-bg); }
+
+.tv-row-ic {
+  width: 30px; height: 30px; flex: 0 0 30px;
+  display: grid; place-items: center;
+  border-radius: var(--tv-radius-xs); background: var(--tv-bg); font-size: .95rem; flex-shrink: 0;
+}
+.tv-row i.bi-chevron-right { opacity: .4; font-size: .7rem; flex-shrink: 0; }
+
+/* Add layer popover menu */
+.add-layer-popover { min-width: 168px; }
+.add-layer-popover .dropdown-item {
+  display: flex; align-items: center; width: 100%; padding: 9px 12px;
+  font-size: 1rem; font-weight: 500; border-radius: var(--tv-radius-sm); border: none;
+  color: var(--tv-ink); background: none; text-align: left; transition: background .12s;
+}
+.add-layer-popover .dropdown-item:hover,
+.add-layer-popover .dropdown-item:focus { background: var(--tv-bg); color: var(--tv-ink); }
+.add-layer-popover .dropdown-divider { margin: 4px 6px; border-top: 1px solid var(--tv-line); opacity: 1; }
+
+/* ── Layer list (always visible in Elements section) ── */
+.editor-layer-list { display: flex; flex-direction: column; overflow-y: auto; flex: 1; }
+#editorNavLayers { display: flex; flex-direction: column; padding: 0 0.5rem 0.5rem; gap: 6px; }
+#editorNavLayers .editor-nav-item-wrap { border-bottom: none; }
+
+.editor-layer-item {
+  display: flex; align-items: center; gap: 8px; width: 100%; flex: 1;
+  padding: 7px 8px 7px 8px; background: transparent; border: 1px solid transparent;
+  text-align: left; font-family: var(--bs-font-sans-serif); font-size: .8125rem;
+  color: var(--tv-ink-soft); cursor: pointer; border-radius: var(--tv-radius-xs);
+}
+.editor-layer-item:hover { background: var(--tv-bg); color: var(--tv-ink); }
+.editor-layer-item.active, .editor-layer-item.is-active { background: var(--tv-accent-soft); border-color: color-mix(in srgb, var(--tv-accent) 35%, transparent); color: var(--tv-accent); font-weight: 500; }
+
+/* ── Song upload drop zone ── */
+.song-drop-zone {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  height: 72px; border: 1px dashed var(--tv-line-strong); cursor: pointer;
+  border-radius: var(--tv-radius-sm);
+}
+.song-drop-zone input[type=file] { display: none; }
+.song-drop-zone.loaded { border-style: solid; border-color: var(--tv-line); }
+
+.song-empty {
+  display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
+  padding: 0 16px;
+}
+.song-empty-icon { font-size: 1.25rem; color: var(--tv-ink-soft); }
+.song-loaded {
+  display: none; align-items: center; gap: 10px;
+  padding: 0 36px 0 14px; width: 100%;
+}
+.song-drop-zone.loaded .song-empty { display: none; }
+.song-drop-zone.loaded .song-loaded { display: flex; }
+
+/* clip section hidden until song loads */
+#clipSection { display: none; }
+/* flex, not block: the transport is one row — wave, then the time readout to
+   its right. This is an id+class selector, so it outranks the layout rules
+   further down; changing it there rather than escalating specificity keeps
+   one owner for "is the clip section showing". */
+#clipSection.visible { display: flex; align-items: center; gap: .7rem; }
+
+.editor-nav-item-wrap { display: flex; align-items: center; gap: 2px; }
+.editor-nav-item-wrap .tv-row { flex: 1; min-width: 0; overflow: hidden; }
+.editor-nav-item-wrap .tv-eye { flex-shrink: 0; }
+.editor-nav-layer.is-layer-empty .flex-grow-1 { color: var(--tv-warning, #f59e0b); }
+.editor-nav-layer.is-layer-empty .tv-row-ic { opacity: 0.5; }
+/* Clicking a node in the animation timing lane highlights its row here
+   without opening it — a lighter touch than an actual selection. */
+.editor-nav-layer.is-lane-active { background: var(--tv-bg); }
+
+.tv-eye svg { width: 14px; height: 14px; }
+.layer-drag-handle { cursor: grab; padding: 2px 4px; background: none; border: none; color: var(--tv-line-strong); font-size: .9rem; flex-shrink: 0; }
+.layer-drag-handle:active { cursor: grabbing; }
+.sortable-ghost { opacity: 0; position: relative; }
+.sortable-ghost::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 8px; right: 8px;
+  height: 2px;
+  background: var(--tv-accent);
+  border-radius: 1px;
+}
+.sortable-chosen { background: var(--bs-body-bg); }
+
+/* Upload zones — match song-drop-zone styling */
+.header-upload {
+  position: relative; display: flex; align-items: center;
+  height: 72px; padding: 0 12px; gap: 10px;
+  border: 1px dashed var(--tv-line-strong); cursor: pointer;
+  border-radius: var(--tv-radius-sm);
+}
+.header-upload.loaded { border-style: solid; border-color: var(--tv-line); }
+.header-upload input[type=file] { display: none; }
+
+/* Media thumbnail on a loaded card. The card is a flex row, so the poster
+   takes the leading slot and the text wraps into the remaining space —
+   which is why the label column gets min-width:0 (a flex child will not
+   shrink below its content otherwise, and a long filename would push the
+   sub-line out of the card entirely). */
+.header-upload { gap: 10px; }
+.upload-thumb {
+  flex-shrink: 0; width: 48px; height: 48px;
+  border-radius: var(--tv-radius-xs); object-fit: cover;
+  background: var(--tv-bg); border: 1px solid var(--tv-line);
+}
+.header-upload.loaded .upload-label { min-width: 0; }
+.header-upload.loaded .upload-label-text {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* The thumbnail says "video" better than the icon does, so the icon steps
+   aside once there is a poster to look at. */
+.header-upload.loaded:has(.upload-thumb:not([hidden])) .upload-label > i { display: none; }
+
+/* × clear button on upload zones */
+.upload-clear-btn {
+  position: absolute; top: 6px; right: 6px;
+  display: flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; padding: 0;
+  border: 1px solid var(--tv-line-strong); border-radius: var(--tv-radius-xs);
+  background: var(--tv-surface); color: var(--tv-ink-soft); cursor: pointer;
+  font-size: .7rem; line-height: 1;
+}
+.upload-clear-btn:hover { background: var(--tv-bg); color: var(--tv-ink); border-color: var(--tv-ink-soft); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   SLIDER ROW  (label | track | value, 3-column grid)
+══════════════════════════════════════════════════════════════════════════ */
+.slider-row {
+  display: grid;
+  grid-template-columns: 80px 1fr 40px;
+  align-items: center;
+  column-gap: 10px;
+  margin-bottom: 16px;
+}
+.slider-row .form-range { width: 100%; margin: 0; }
+.slider-row .slider-value {
+  color: var(--tv-ink-soft); font-size: .8rem; font-weight: 600;
+  text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.control-group span.text-muted:not(.slider-value):not(.upload-sub):not(.text-nowrap) { font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--tv-ink-soft); }
+
+/* Uniform range inputs — thick track, white-border thumb */
+input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: var(--tv-track); }
+input[type=range]::-moz-range-track { height: 6px; border-radius: 999px; background: var(--tv-track); }
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px;
+  border-radius: 50%; background: var(--tv-ink);
+  border: 3px solid #fff; box-shadow: 0 2px 6px rgba(16,18,23,.35);
+  cursor: pointer; transition: transform .1s;
+}
+input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.12); }
+input[type=range]::-moz-range-thumb {
+  width: 18px; height: 18px; border-radius: 50%; background: var(--tv-ink);
+  border: 3px solid #fff; box-shadow: 0 2px 6px rgba(16,18,23,.35); cursor: pointer;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   MOTION CARD GRID  (horizontal icon + label layout)
+══════════════════════════════════════════════════════════════════════════ */
+.motion-card-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 4px; }
+.motion-card { display: flex; flex-direction: row; align-items: center; gap: 7px; padding: 8px 10px; border: 1.5px solid var(--border); border-radius: var(--tv-radius-xs); background: none; cursor: pointer; font-size: .75rem; font-weight: 500; color: var(--tv-ink-soft); line-height: 1.2; text-align: left; transition: border-color .12s, color .12s, background .12s; }
+.motion-card:hover { border-color: color-mix(in srgb, var(--tv-ink) 70%, transparent); color: var(--tv-ink); background: color-mix(in srgb, var(--tv-ink) 5%, transparent); }
+.motion-card.active { border-color: var(--tv-ink); background: color-mix(in srgb, var(--tv-ink) 10%, transparent); color: var(--tv-ink); }
+.motion-card-icon { flex-shrink: 0; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; }
+.motion-card-icon svg { width: 15px; height: 15px; }
+.motion-card-new { position: relative; }
+.tv-badge-new { position: absolute; top: -6px; left: -6px; font-size: .55rem; padding: .18em .5em; border-radius: 999px; pointer-events: none; }
+/* Icon-over-label modifier, for pickers where the tile IS the destination
+   (Elements/Graphics category root) rather than a short verb (Motion, FX) —
+   longer words like "Underlines" read better stacked than sharing a row with
+   a 16px icon. Geometry only; still inherits .motion-card's border/hover/
+   active colors and transitions unmodified. */
+.motion-card.motion-card--stacked { flex-direction: column; text-align: center; padding: .75rem .5rem; gap: .4rem; }
+.motion-card--stacked .motion-card-icon { width: 34px; height: 34px; border-radius: 50%; background: var(--tv-bg); overflow: hidden; }
+.motion-card--stacked .motion-card-icon svg { width: 17px; height: 17px; }
+/* Elements/Graphics category tiles use the category's own first asset as
+   the icon (see renderGraphicsRoot in elements-picker.js) rather than a
+   guessed glyph, so this sizes an <img> the same slot the svg rule above
+   sizes a lucide icon. */
+.motion-card--stacked .motion-card-icon img { width: 20px; height: 20px; object-fit: contain; }
+.motion-settings-panel { padding: 8px 0 2px; }
+.motion-settings-panel .slider-row { margin-bottom: 8px; }
+.settings-tab-pane[hidden] { display: none !important; }
+
+/* Section group spacing inside settings panes */
+.settings-group { margin-bottom: 20px; }
+.settings-group:last-child { margin-bottom: 0; }
+.settings-section-label { margin-bottom: 12px; }
+/* Divider between consecutive groups when the second starts with a section label */
+.settings-group + .settings-group:has(> .settings-section-label:first-child) {
+  border-top: 1px solid var(--tv-line);
+  padding-top: 20px;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   ROTATE STEPPER  (no Bootstrap equivalent)
+══════════════════════════════════════════════════════════════════════════ */
+.rotate-control { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.rotate-control > span { width: 76px; flex-shrink: 0; }
+.rotate-stepper { display: flex; align-items: center; gap: 3px; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   SCENE ICON BUTTONS  (toolbar, no Bootstrap equivalent)
+══════════════════════════════════════════════════════════════════════════ */
+.icon-btn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 1px solid transparent; border-radius: var(--tv-radius-xs); color: var(--tv-ink-soft); cursor: pointer; padding: 0; flex-shrink: 0; }
+.icon-btn:hover { border-color: var(--border); color: var(--bs-body-color); }
+.icon-btn.active { border-color: var(--bs-body-color); color: var(--bs-body-color); }
+.icon-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.5; }
+/* Back button + breadcrumb label as ONE control, not an icon button next to
+   inert text — Elements/Graphics today, any future drill-down-panel.js
+   consumer next to it. The whole row is the hit target, not just the
+   16px chevron. */
+.crumb-back {
+  display: inline-flex; align-items: center; gap: .4rem;
+  border: 0; background: none; cursor: pointer;
+  padding: .35rem .6rem .35rem .35rem; margin-left: -.35rem;
+  border-radius: var(--tv-radius-xs); color: var(--tv-ink);
+}
+.crumb-back:hover { background: var(--tv-bg); }
+.crumb-back svg { width: 16px; height: 16px; color: var(--tv-ink-soft); flex-shrink: 0; }
+.crumb-title { font-size: .8125rem; font-weight: 650; }
+
+/* drill-down-panel.js's views: explicit rule rather than relying on the
+   [hidden] attribute alone. A view with its own display-forcing class (e.g.
+   #elementGraphicsRoot's .motion-card-grid sets display:grid) would beat the
+   UA [hidden]{display:none} rule on origin, not just specificity — author
+   styles always outrank the user-agent sheet. !important, and ONLY on the
+   inactive state, so the active view's own class still controls its own
+   display (grid/flex/block) rather than this rule fighting it too. */
+[data-drill-view]:not(.active) { display: none !important; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   COLOR SWATCHES  (circles, no Bootstrap equivalent)
+══════════════════════════════════════════════════════════════════════════ */
+.color-swatch, .color-picker-btn {
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 2px solid var(--border); cursor: pointer; padding: 0; flex-shrink: 0;
+}
+.color-swatch:hover, .color-picker-btn:hover { border-color: var(--bs-body-color); }
+#globalColorPicker { position: fixed; opacity: 0; pointer-events: none; }
+.color-picker-popup { position: fixed; z-index: 9999; background: var(--tv-surface); border: 1px solid var(--border); padding: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.15); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   CANVAS OVERLAYS
+══════════════════════════════════════════════════════════════════════════ */
+.gen-overlay { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(0,0,0,.7); color: #fff; }
+.gen-overlay.active { display: flex; }
+/* The overlay centres its children as boxes, but neither text element had a
+   rule of its own, so a wrapping substatus filled the artboard's full width and
+   stayed left-aligned against both edges. */
+.gen-status, .gen-substatus { text-align: center; padding-inline: 24px; }
+.gen-spinner { width: 30px; height: 30px; border: 2px solid rgba(255,255,255,.2); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.gen-cancel { font-size: .875rem; background: none; border: 1px solid rgba(255,255,255,.4); color: #fff; padding: 5px 14px; cursor: pointer; font-family: var(--bs-font-sans-serif); }
+
+/* Scales with the artboard. The hint is DOM, not canvas, so it does not get the
+   free scaling the stage canvases do — without this it kept its full size while
+   the artboard shrank around it, and its text rendered outside the frame at low
+   zoom. --tv-stage-scale is published by applyZoom. */
+/* A white card on the artboard, not a dark overlay.
+   The empty state used to be styled for the black artboard behind it — yellow
+   eyebrow, white text, translucent-white buttons — which made it the one
+   surface in the app that looked like a different product. It now uses the
+   same surface, line and ink tokens as every panel, so it reads as chrome
+   rather than as content, and it will follow a theme change with everything
+   else. */
+/* No border or shadow: the overlay behind it is already the surface, so a
+   card outline here would be a box drawn on the same colour it sits on. */
+/* The numerals encode a real sequence — a track, then artwork — so they stay.
+   Outlined until done, filled when done: one shape, two states. */
+/* The default 15px icon is cramped inside a 20px circle. */
+.rec-badge { position: absolute; top: 8px; right: 8px; display: none; align-items: center; gap: 5px; background: rgba(0,0,0,.6); color: #fff; font-size: .75rem; padding: 3px 8px; }
+.rec-badge.active { display: flex; }
+.rec-dot { width: 7px; height: 7px; background: #f33; border-radius: 50%; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   EMBED MODE  (canvas-only iframe for templates preview page)
+══════════════════════════════════════════════════════════════════════════ */
+html.embed-mode, html.embed-mode body { overflow: hidden; height: 100%; background: #1a1918; }
+html.embed-mode header,
+html.embed-mode .rec-badge, html.embed-mode .gen-overlay,
+html.embed-mode .preview-compat-host,
+/* The zoom HUD is new on this branch and was never added to this list, so it
+   rendered inside every template preview iframe — a "- Fit +" control floating
+   over the artwork on the templates page. Embeds are not zoomable. */
+html.embed-mode #zoomHud,
+html.embed-mode #helpModal { display: none !important; }
+html.embed-mode .main          { display: block !important; flex: 1; height: 100%; padding: 0 !important; background: #1a1918; }
+html.embed-mode .preview-col   { position: relative; display: block !important; height: 100%; background: #1a1918; overflow: hidden; grid-column: unset; border: none; border-radius: 0; box-shadow: none; }
+/* No scrollbar gutter, and nothing to scroll.
+   The editor reserves a gutter (`scrollbar-gutter: stable`) so the artboard
+   does not jump sideways when a scrollbar appears. An embed can never scroll —
+   the artboard is capped at "fit" — so the gutter is 15px of permanent dead
+   space, and clientWidth is what the fit calculation measures. Every template
+   preview sized itself to the narrower box and sat left of the reserved
+   gutter: a visible gap down the right of a 234px card, where 15px is 6% of
+   the frame. */
+html.embed-mode .preview-stage { position: absolute; inset: 0; display: block !important; padding: 0 !important; background: #1a1918; border-radius: 0; border: none; overflow: hidden; scrollbar-gutter: auto; }
+html.embed-mode .stage-wrap    { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; max-height: none; aspect-ratio: unset !important; background: #1a1918; border-radius: 0; box-shadow: none; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   HIDDEN ELEMENTS
+══════════════════════════════════════════════════════════════════════════ */
+#mobileTools, #actionSheet, #elActionbar, #sheetHandle, #mobileStatus,
+#mobileCanvasUpload, .mobile-canvas-upload,
+.sheet-scrim, .el-deselect, .mobile-clip-controls, #mobileExportPanel { display: none !important; }
+
+.is-pane-hidden, .is-layer-pane-hidden, .is-editor-group-hidden { display: none !important; }
+.stage-booting .preview-stage { visibility: hidden; }
+
+/* (responsive handled in the ── Responsive ── block below embed-mode) */
+
+/* ── Responsive ───────────────────────────────────────────────── */
+@media (max-width: 1200px) {
+  .editor-drawer .drawer-pane { width: 312px; }
+}
+@media (max-width: 1024px) {
+  .editor-drawer .drawer-pane { width: 272px; }
+}
+@media (max-width: 640px) {
+  /* On mobile, revert to original flex layout so the mobile bottom-sheet works */
+  .main { display: flex; flex-direction: column; gap: 0; padding: 0; background: var(--tv-surface); }
+  .controls-col { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
+  .editor-shell { display: flex; flex: 1; overflow: hidden; min-height: 0; }
+  .preview-col { display: none !important; }
+  .editor-nav-pane { display: none !important; }
+  .editor-settings-pane {
+    flex: 1; border-radius: 0; border: none; box-shadow: none;
+    grid-column: unset; grid-row: unset;
+  }
+  /* The desktop shell has no place here: mobile has its own tool bar and
+     bottom sheet, and the settings pane must reach .editor-shell's flex
+     layout directly. `display: contents` makes the drawer wrappers vanish
+     from layout without moving the DOM — which matters because the toolbar
+     clicks buttons inside them (see D4/D6 in docs/shell-decisions.md).
+     `!important` on the drawer because it beats Bootstrap's own
+     `.collapse:not(.show) { display: none }`. */
+  .editor-rail,
+  .editor-layers-pane,
+  .ctx-toolbar { display: none !important; }
+  .editor-drawer .drawer-section { display: block; }
+  .editor-drawer .drawer-head { display: none; }
+  .editor-drawer,
+  .editor-drawer .drawer-pane {
+    display: contents !important;
+    width: auto !important;
+    border: none; border-radius: 0; box-shadow: none;
+  }
+  /* The in-panel tabs are the ONLY tabs on mobile — there is no toolbar
+     above the sheet to mirror them. */
+  .editor-drawer .layer-card > .tv-tabs,
+  .editor-drawer [data-settings-panel] > .tv-tabs { display: flex; }
+}
+
+/* ── Embed mode (hide side panels) ────────────────────────────── */
+html.embed-mode .editor-nav-pane,
+html.embed-mode .editor-settings-pane,
+html.embed-mode .controls-col {
+  display: none !important;
+}
+
+/* ─── Pexels picker ─────────────────────────────────────────── */
+.pexels-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  align-content: start;
+  /* A sparse category (8 Spirals) vs. a dense one (72 Shapes) must not make
+     the dialog itself resize when switching tabs. Pexels only ever LOOKS
+     fixed-height because it always returns exactly 12 results (3 rows × 4
+     cols) — it has no actual height rule. This gives every picker built on
+     this grid a real one, ~3 rows of 16:9 tiles at 4 columns, with anything
+     beyond that scrolling inside the box instead of growing the dialog.
+     `aspect-ratio` was tried first and is the wrong tool here — CSS Grid
+     resolves it to a DEFINITE height and then compresses every `auto` row
+     track to fit inside it, so 18 rows of content each got squeezed into a
+     ~18px sliver instead of overflowing. `max-height` + overflow:auto does
+     not have that problem: rows keep their natural height and the excess
+     scrolls, which is the standard pattern for a capped-height grid. */
+  max-height: 480px;
+  overflow-y: auto;
+}
+.pexels-item {
+  position: relative;
+  aspect-ratio: 16/9;
+  cursor: pointer;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--bs-border-color);
+}
+/* Emoji are square artwork, not 16:9 crops, and there are 1,595 of them —
+   so the grid goes denser and the tile stops cropping. `contain` matters:
+   `cover` on a square asset in a 16:9 box would slice the top and bottom off
+   every face. */
+.pexels-grid--emoji { grid-template-columns: repeat(8, 1fr); }
+.pexels-grid--emoji .pexels-item.emoji-item {
+  aspect-ratio: 1;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 6px;
+  transition: background .12s ease, border-color .12s ease;
+}
+.pexels-grid--emoji .pexels-item.emoji-item img { object-fit: contain; }
+.pexels-grid--emoji .pexels-item.emoji-item:hover {
+  background: var(--tv-bg);
+  border-color: var(--tv-accent);
+}
+@media (max-width: 720px) { .pexels-grid--emoji { grid-template-columns: repeat(5, 1fr); } }
+.pexels-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: opacity 0.15s;
+}
+.pexels-item::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.28);
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+}
+.pexels-item:hover img { opacity: 0.82; }
+.pexels-item:hover::after { opacity: 1; }
+.pexels-duration {
+  position: absolute;
+  bottom: 4px;
+  right: 5px;
+  background: rgba(0,0,0,0.6);
+  color: #fff;
+  font-size: 0.68rem;
+  padding: 1px 4px;
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+/* ─── Sticker picker ───────────────────────────────────────────── */
+.sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+.sticker-item {
+  height: 100px;
+  border: 2px solid transparent;
+  border-radius: var(--tv-radius-sm);
+  cursor: pointer;
+  background: var(--tv-bg);
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color .12s, background .12s;
+  overflow: hidden;
+  position: relative;
+}
+.sticker-item:hover { border-color: var(--tv-accent); background: var(--tv-accent-soft); }
+.sticker-item img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.sticker-item-label {
+  font-size: 0.6rem;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--tv-ink-muted);
+  pointer-events: none;
+  padding: 2px 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+/* ─── Dynamic layer card ───────────────────────────────────────── */
+.layer-delete-btn { line-height: 1; }
+
+/* ─── What's new dot ───────────────────────────────────────────── */
+.whats-new-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ef4444;
+  flex-shrink: 0;
+}
+
+/* ── Busy banner (server under high demand) ─────────────────────────────────── */
+.busy-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: var(--tv-ink);
+  color: #fff;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  padding: 0.4rem 1rem;
+  text-align: center;
+}
+.busy-banner[hidden] { display: none; }
+.busy-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff8c1a;
+  flex: 0 0 auto;
+  animation: busyPulse 1.4s ease-in-out infinite;
+}
+@keyframes busyPulse {
+  0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 140, 26, 0.55); }
+  50%      { opacity: 0.55; transform: scale(0.78); box-shadow: 0 0 0 5px rgba(255, 140, 26, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .busy-dot { animation: none; }
+}
+
+/* Mobile "not ready yet" gate — see mobileGate in index.html */
+.mobile-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(22, 24, 29, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.mobile-gate-card {
+  width: 100%;
+  max-width: 340px;
+  background: var(--tv-surface);
+  border-radius: var(--tv-radius);
+  box-shadow: var(--tv-shadow);
+  padding: 24px 20px;
+  text-align: center;
+}
+
+.mobile-gate-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--tv-ink);
+  margin-bottom: 8px;
+}
+
+.mobile-gate-body {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--tv-ink-soft);
+  margin-bottom: 18px;
+}
+
+.mobile-gate-send {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: var(--tv-radius-sm);
+  border: none;
+  background: var(--tv-accent);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 10px;
+}
+
+.mobile-gate-send:active { transform: scale(0.98); }
+
+.mobile-gate-email-link {
+  display: block;
+  cursor: pointer;
+  margin-bottom: 18px;
+}
+
+/* Secondary: shown below the SMS button on an actual mobile device */
+.mobile-gate-email-link--secondary {
+  font-size: 0.8rem;
+  color: var(--tv-ink-soft);
+  text-decoration: underline;
+}
+
+/* Primary: SMS isn't offered (narrow desktop window, no phone attached) — this
+   is the only/main action, so it should look like the .mobile-gate-send button. */
+.mobile-gate-email-link--primary {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: var(--tv-radius-sm);
+  background: var(--tv-accent);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: center;
+}
+.mobile-gate-email-link--primary:active { transform: scale(0.98); }
+
+.mobile-gate-dismiss {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: var(--tv-radius-sm);
+  border: 1px solid var(--tv-line-strong);
+  background: var(--tv-bg);
+  color: var(--tv-ink);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mobile-gate-dismiss:active { transform: scale(0.98); }
+
+/* A control that genuinely cannot apply to the current media — e.g. grading on
+   an animated GIF/WebP, which has to keep playing and so can't be snapshotted.
+   Dimmed rather than hidden so the capability is still discoverable, with the
+   reason on hover. */
+.slider-row.is-unavailable { opacity: .45; }
+.slider-row.is-unavailable input[type="range"] { cursor: not-allowed; }
+
+/* Export lock — see setExportUiLocked in main.js. The interaction block is the
+   `inert` attribute, not this rule; this only makes the locked state visible so
+   a click that does nothing looks deliberate rather than broken. The export
+   progress overlay and its Cancel button are deliberately outside every locked
+   subtree, since `inert` is inherited and cannot be undone on a descendant. */
+.is-export-locked {
+  opacity: .45;
+  filter: saturate(.6);
+  transition: opacity .15s ease, filter .15s ease;
+}
+
+/* ── Streaming icon picker ───────────────────────────────────────
+   Tiles reuse .pexels-grid geometry so both pickers are the same size and
+   shape. Only the inside of a tile differs: a mark centred on a dark chip,
+   rather than a photo bleeding to the edges. */
+.icon-item {
+  display: grid; place-items: center; gap: 8px;
+  background: var(--tv-ink); border: 1px solid var(--tv-line-on-dark); border-radius: 6px;
+  padding: 14px 10px; cursor: pointer; overflow: hidden;
+  transition: border-color .12s ease, transform .12s ease;
+}
+.icon-item:hover { border-color: var(--tv-accent); transform: translateY(-1px); }
+/* The mark is painted through a CSS mask so the tile shows its real brand color
+   without fetching the file and re-encoding it as a data URI. */
+.icon-item .icon-mark {
+  display: block; width: 100%; height: 44px;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+  -webkit-mask-size: contain; mask-size: contain;
+}
+.icon-item .icon-item-label { font-size: .7rem; color: var(--tv-ink-faint); text-align: center; line-height: 1.2; }
+
+/* ── Media source chips (the source chooser) ─────────────────────
+   These gradients used to be three full-width buttons in the layer panel,
+   where they read as the panel's primary actions — but all three are the
+   same action ("change this layer's media") with a different library behind
+   it, so the panel was shouting three variations of one thing. They live in
+   the chooser now, sized down to an icon chip, where telling the sources
+   apart at a glance is the actual job.
+
+   Each keeps its own identity rather than one gradient reused three times:
+   Pexels nods to its brand green, Streaming icons cycles real platform
+   colors (the gradient IS the content — "many logos live here" — not
+   decoration), Elements anchors on the app's own accent pushed warmer. */
+.media-chip {
+  flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px;
+  display: grid; place-items: center; color: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.14);
+}
+.media-chip svg { width: 17px; height: 17px; }
+.media-chip--upload { background: linear-gradient(135deg, #4b5563, #1f2937); }
+.media-chip--pexels { background: linear-gradient(135deg, #05c584, #00887a); }
+.media-chip--icons { background: linear-gradient(120deg, #1ed760 0%, #ff4d8d 55%, #ff9a3c 100%); }
+.media-chip--elements { background: linear-gradient(135deg, #7c4dff 0%, #b23fd1 55%, #ff7a59 100%); }
+
+/* ── Shape mask grid (photo layer, Media tab) ────────────────────
+   Inline rather than a modal: you try several before one fits, and the Blend
+   and FX grids in the same panel are already inline card grids. */
+/* Collapsed Shape section. The summary is styled as an ordinary settings
+   row so the disclosure reads as part of the panel rather than as a browser
+   widget — which means dropping the native marker on both engines. */
+.mask-collapse > summary { list-style: none; cursor: pointer; }
+.mask-collapse > summary::-webkit-details-marker { display: none; }
+.mask-summary {
+  display: flex; align-items: center; gap: .5rem;
+  padding: .1rem 0; user-select: none;
+}
+.mask-summary-value {
+  margin-left: auto; display: flex; align-items: center; gap: .4rem;
+  font-size: .82rem; color: var(--tv-ink-soft);
+}
+.mask-summary-swatch {
+  width: 16px; height: 16px; background: var(--tv-ink); display: block;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+  -webkit-mask-size: contain; mask-size: contain;
+}
+.mask-summary-caret { font-size: .7rem; opacity: .4; transition: transform .15s ease; }
+.mask-collapse[open] .mask-summary-caret { transform: rotate(90deg); }
+
+/* Six per row, not four: at four the grid was six rows tall and dominated
+   the tab. The silhouettes stay readable this small because they are solid
+   shapes with no detail to lose. */
+.mask-card-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.mask-card {
+  aspect-ratio: 1; border: 1px solid var(--tv-border); border-radius: 6px;
+  background: var(--tv-bg); cursor: pointer; padding: 4px; display: grid; place-items: center;
+  transition: border-color .12s ease, background .12s ease;
+}
+/* "None" has to stay legible at a third of its old area, so it drops to the
+   smallest readable size rather than being clipped by the tile. */
+.mask-card .mask-card-none { font-size: .58rem; line-height: 1; }
+.mask-card:hover { border-color: var(--tv-accent); }
+.mask-card.active { border-color: var(--tv-accent); box-shadow: inset 0 0 0 2px var(--tv-accent); }
+/* The thumbnail is the real mask file, so a tile cannot disagree with what the
+   canvas draws. */
+.mask-card-shape {
+  display: block; width: 100%; height: 100%; background: var(--tv-ink);
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+  -webkit-mask-size: contain; mask-size: contain;
+}
+.mask-card.active .mask-card-shape { background: var(--tv-accent); }
+.mask-card-none { font-size: .68rem; color: var(--tv-ink-soft); }
+
+/* ── Video trim track ────────────────────────────────────────────
+   The window is fixed-width and slides: the scene's length is already
+   decided by the song, so a resizable window could only ever disagree with
+   it. Dragging is the whole interaction, which is why the region carries the
+   grab cursor and the track itself is inert. */
+.video-trim-track {
+  position: relative; height: 54px; margin: .75rem 0 .4rem;
+  background: var(--tv-bg); border-radius: 10px;
+  user-select: none; touch-action: none; overflow: hidden; cursor: grab;
+}
+.video-trim-track:active { cursor: grabbing; }
+.video-trim-window {
+  position: absolute; top: 0; bottom: 0;
+  background: color-mix(in srgb, var(--tv-accent) 18%, transparent);
+  border-left: 2px solid var(--tv-accent); border-right: 2px solid var(--tv-accent);
+}
+.video-trim-playhead {
+  position: absolute; top: 0; bottom: 0; width: 2px;
+  background: #ff3b6b; pointer-events: none;
+}
+
+/* ── Audio transport ─────────────────────────────────────────────
+   The scene's clock, pinned under the preview. Deliberately quiet: it is
+   always on screen, so it has to sit behind the artboard visually while
+   still being the first place you look for time. */
+.audio-transport {
+  position: relative;
+  flex-shrink: 0;
+  border-top: 1px solid var(--tv-line);
+  background: var(--tv-surface);
+  padding: .375rem .625rem;
+  min-height: 52px;
+  display: flex; align-items: center;
+}
+/* Straddles the transport's own top border — the boundary against the
+   preview above — so grabbing it feels like dragging that line itself.
+   Invisible at rest; the hover fill is the only hint until you've found it
+   once, same "discoverable through the cursor, not a permanent label" idea
+   as the scrub handle. */
+.audio-transport-resize-handle {
+  position: absolute; left: 0; right: 0; top: -4px; height: 8px;
+  cursor: ns-resize; z-index: 5;
+}
+.audio-transport-resize-handle::after {
+  content: ''; position: absolute; left: 50%; top: 3px;
+  width: 32px; height: 3px; border-radius: 2px;
+  background: var(--tv-line-strong); opacity: 0; transform: translateX(-50%);
+  transition: opacity .12s;
+}
+.audio-transport-resize-handle:hover::after,
+.audio-transport-resize-handle.is-dragging::after {
+  opacity: 1; background: var(--tv-accent);
+}
+.audio-transport-empty { display: flex; align-items: center; gap: 0.6rem; width: 100%; }
+.audio-transport-add {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  background: none; border: 1px dashed var(--tv-line-strong);
+  border-radius: var(--tv-radius-sm); padding: 0.45rem 0.85rem;
+  color: var(--tv-ink-soft); font: inherit; font-size: 0.86rem; font-weight: 500;
+  cursor: pointer; transition: border-color .12s, color .12s;
+}
+.audio-transport-add:hover { border-color: var(--tv-accent); color: var(--tv-ink); }
+.audio-transport-hint {
+  font-size: 0.82rem; color: var(--tv-ink-soft);
+  cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+}
+/* One row normally: source, Play, toggle, wave, time-readout side by side —
+   exactly the original layout. Only while the LANE is open (tall, 210px, for
+   real Y-drag precision) does the controls cluster get its own row above a
+   full-width lane row instead: sharing one row with the short 36-52px
+   waveform is fine, but sharing it with the tall lane vertically centred the
+   32px controls and the one-line time readout inside that height, leaving
+   dead space above and below both — reported live, twice, once for each
+   half of the row. #audioTransportTiming's click handler toggles
+   .is-lane-open on this element. */
+.audio-transport-loaded { display: flex; flex-direction: row; align-items: center; gap: 0.7rem; width: 100%; }
+.audio-transport-loaded.is-lane-open { flex-direction: column; align-items: stretch; gap: 0.4rem; }
+/* Unwrapped in the normal (one-row) case: its children become direct flex
+   items of .audio-transport-loaded, sitting inline with the wave exactly as
+   they did before the lane existed. Only becomes a real box — its own row —
+   once the lane is open. */
+.audio-transport-controls { display: contents; }
+.audio-transport-loaded.is-lane-open .audio-transport-controls {
+  display: flex; align-items: center; gap: 0.7rem; width: 100%;
+}
+.audio-transport-play {
+  flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%;
+  /* Dark, unlike every other control in this strip. Play is the one thing
+     in the transport you press repeatedly and the only true primary action
+     down here, so it is the one filled button — the same "one ink button
+     per surface" rule the header follows with Download. As a ghost among
+     ghosts it disappeared into the row. */
+  border: 1px solid var(--tv-ink); background: var(--tv-ink);
+  color: #fff; display: grid; place-items: center; cursor: pointer;
+  font-size: 0.95rem; transition: border-color .12s, background .12s;
+}
+.audio-transport-play:hover { border-color: var(--tv-ink-soft); background: var(--tv-ink-soft); }
+/* A view switch, not a primary action — ghost styling, same footprint as
+   Play so the row's rhythm holds. */
+.audio-transport-timing {
+  flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%;
+  border: 1px solid var(--tv-line); background: var(--tv-surface);
+  color: var(--tv-ink-soft); display: grid; place-items: center; cursor: pointer;
+  font-size: 0.9rem; transition: border-color .12s, background .12s, color .12s;
+}
+.audio-transport-timing:hover { border-color: var(--tv-accent); color: var(--tv-ink); }
+.audio-transport-timing[aria-pressed="true"] {
+  border-color: var(--tv-accent); background: var(--tv-accent); color: #fff;
+}
+.audio-transport-timing svg { width: 15px; height: 15px; }
+
+/* Replaces the plain waveform strip while the lane is open — taller, since Y
+   (duration) needs real drag precision the 36-52px overview strip never had
+   to provide. Growing this grows --tv-transport-h, which everything above
+   the transport already reads, so the whole preview column reflows for free. */
+/* --tv-lane-h is set inline by the resize handle's drag; the var's default
+   (210px) is what every fresh lane opens at. */
+.timing-lane-wrap { position: relative; height: var(--tv-lane-h, 210px); }
+.timing-lane-wrap canvas { display: block; width: 100%; height: 100%; }
+
+/* The scrubber gets every spare pixel — it is the part being aimed at. */
+.audio-transport-main { flex: 1; min-width: 0; }
+.audio-transport-main .clip-section { padding: 0; }
+/* order:1 (default is 0 for everything else here) is what puts this AFTER
+   the wave in the one-row case even though it's earlier in the DOM (it lives
+   inside .audio-transport-controls, ahead of .audio-transport-main) — .flex:
+   none plus .audio-transport-main's flex:1 does the "push to the far end"
+   work there, the original pre-lane arrangement. Once the lane is open,
+   .audio-transport-controls becomes its own bounded row and margin-left:auto
+   takes over instead, since there is no wave in that row to size against. */
+.audio-transport-labels {
+  display: flex; align-items: center; gap: 0.5rem; flex: none; order: 1;
+  font-variant-numeric: tabular-nums;
+}
+.audio-transport-loaded.is-lane-open .audio-transport-labels { margin-left: auto; }
+/* Hidden against the plain waveform — the gestures it describes (exit
+   nodes, fine-drag) only exist once the lane itself is open. Fills the gap
+   between the toggle and the time readout rather than sitting flush against
+   either, which is what made that gap read as dead space in the first
+   place. */
+.audio-transport-lane-hint {
+  display: none; flex: 1; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.audio-transport-loaded.is-lane-open .audio-transport-lane-hint { display: block; }
+.audio-transport-lane-hint kbd {
+  font: inherit; color: var(--tv-surface);
+  background: var(--tv-ink);
+  border-radius: 4px; padding: 1px 5px;
+}
+.audio-transport-len { flex: 1; max-width: 140px; margin-left: auto; }
+.audio-transport-meta { flex-shrink: 0; position: relative; }
+.audio-transport-source {
+  display: inline-flex; align-items: center; gap: 0.35rem; max-width: 220px;
+  background: var(--tv-bg); border: 1px solid var(--tv-line);
+  border-radius: var(--tv-radius-sm); padding: 0.35rem 0.6rem;
+  font: inherit; font-size: 0.82rem; font-weight: 500; color: var(--tv-ink);
+  cursor: pointer; white-space: nowrap; transition: border-color .12s;
+}
+.audio-transport-source:hover { border-color: var(--tv-accent); }
+.audio-transport-source i { font-size: 0.65rem; opacity: .5; }
+
+/* Opens upward: the transport sits at the bottom of the column, so a
+   downward menu would be clipped by the viewport. */
+.audio-source-menu {
+  position: absolute; bottom: calc(100% + 6px); right: 0; z-index: 40;
+  min-width: 240px; padding: 0.3rem;
+  background: var(--tv-surface); border: 1px solid var(--tv-line);
+  border-radius: var(--tv-radius-md); box-shadow: 0 12px 32px rgba(0,0,0,.14);
+}
+.audio-source-item {
+  display: flex; align-items: center; gap: 0.55rem; width: 100%; text-align: left;
+  background: none; border: none; border-radius: var(--tv-radius-xs);
+  padding: 0.45rem 0.6rem; cursor: pointer; font: inherit;
+}
+.audio-source-item:hover { background: var(--tv-bg); }
+.audio-source-item.is-active { background: var(--tv-accent-soft); }
+.audio-source-item.is-destructive { background: color-mix(in srgb, var(--tv-danger) 6%, transparent); }
+.audio-source-item.is-destructive:hover { background: color-mix(in srgb, var(--tv-danger) 14%, transparent); }
+.audio-source-item-icon { flex: none; width: 16px; height: 16px; color: var(--tv-ink-soft); }
+.audio-source-item-text { display: block; min-width: 0; }
+.audio-source-item-label { display: block; font-size: 0.86rem; font-weight: 500; color: var(--tv-ink); }
+.audio-source-item-sub { display: block; font-size: 0.75rem; color: var(--tv-ink-soft); }
+
+/* The source chip took the old "Preview" label's slot, so its menu opens
+   downward from the top of the column instead of upward from the bottom. */
+.audio-source-menu--down { bottom: auto; top: calc(100% + 6px); left: 0; right: auto; }
+.audio-transport-source i:first-child { font-size: .8rem; opacity: .55; }
+
+/* Window edge handles. Sized generously relative to the 36px track — a 2px
+   visual edge with a 2px hit area is a frustration, so the grab zone is
+   wider than the mark it draws. */
+.timeline-wrap { position: relative; }
+.clip-handle {
+  position: absolute; top: 0; bottom: 0; width: 14px; margin-left: -7px;
+  cursor: ew-resize; z-index: 3; touch-action: none;
+}
+/* Full height, not 60%. The old render outlined the window in hard black, so
+   the handles only had to be findable; the new one fills it softly, which
+   means these ARE the grab affordance and have to look like it. */
+.clip-handle::after {
+  content: ''; position: absolute; left: 5px; top: 3px; bottom: 3px;
+  width: 4px; border-radius: 2px;
+  background: var(--tv-accent); box-shadow: 0 0 0 1px rgba(255,255,255,.7);
+}
+.clip-handle:hover::after { left: 4px; width: 6px; }
+/* The window itself moves as a whole, so it advertises that separately from
+   the edges. */
+.clip-window { cursor: grab; }
+.clip-window:active { cursor: grabbing; }
+
+/* Where you are in the song. Distinct from the accent-coloured window edges
+   so the moving thing never reads as another draggable handle. */
+/* White with a dark halo, not a colour. The old #ff3b6b was picked against a
+   grey render; on the accent-tinted window it became the only warm thing in
+   the editor and read as an error marker. White works on both halves of the
+   strip — tinted and untinted — and the halo is what keeps it visible on the
+   pale surround, so it needs no second colour to fall back to. */
+.clip-playhead {
+  position: absolute; top: 0; bottom: 0; width: 2px;
+  background: #fff; pointer-events: none; z-index: 4;
+  box-shadow: 0 0 0 1px rgba(22,24,29,.55);
+}
+
+/* The source menu is a real Bootstrap dropdown now, so it sizes to its
+   content instead of clipping long track names. */
+.audio-source-menu.dropdown-menu {
+  min-width: 260px; max-width: min(360px, 90vw);
+  border-radius: var(--tv-radius-md); border-color: var(--tv-line);
+  padding: .3rem; font-size: .875rem;
+}
+.audio-source-menu .audio-source-item { border-radius: var(--tv-radius-xs); padding: .45rem .6rem; white-space: normal; }
+.audio-source-menu .audio-source-item.is-active { background: var(--tv-accent-soft); }
+.audio-source-item-label { display: block; font-size: .86rem; font-weight: 500; color: var(--tv-ink); }
+.audio-source-item-sub { display: block; font-size: .75rem; color: var(--tv-ink-soft); }
+/* The chip itself must not outgrow the toolbar it sits in. */
+.audio-transport-source { max-width: 260px; }
+.audio-transport-source > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* No border or padding when there is nothing to report — the nav footer used
+   to hold a permanent strip for a placeholder. */
+.editor-nav-status:not(:has(*:not([hidden]))) { display: none; }
+
+/* Optimising progress: a rule along the media card's bottom edge. Legible
+   from across the screen in a way a percentage in 11px type never was, and
+   it costs no layout — the card does not resize as it fills. */
+.upload-progress {
+  position: absolute; left: 0; bottom: 0; height: 3px; width: 0;
+  border-bottom-left-radius: var(--tv-radius-sm);
+  background: var(--tv-accent);
+  transition: width .25s ease;
+}
+/* Before the encoder reports a number there is nothing honest to draw, so the
+   rule sweeps rather than sitting at zero — which reads as stalled. No width
+   transition here or the sweep fights it. */
+.upload-progress.is-pending {
+  transition: none;
+  background: linear-gradient(90deg,
+    transparent 0%, var(--tv-accent) 35%, var(--tv-accent) 65%, transparent 100%);
+  background-size: 40% 100%;
+  background-repeat: no-repeat;
+  animation: tv-upload-sweep 1.2s ease-in-out infinite;
+}
+@keyframes tv-upload-sweep {
+  0%   { background-position: -45% 0; }
+  100% { background-position: 145% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .upload-progress.is-pending { animation: none; opacity: .6; }
+}
+/* Stock Bootstrap sizing. Shrinking it to .85rem while thinning the border
+   to .15em left the transparent quarter disproportionate, which read as a
+   lopsided arc rather than a spinner. */
+.header-upload .spinner-border-sm { width: .9rem; height: .9rem; border-width: .18em; }
+
+/* ── Contextual toolbar ───────────────────────────────────────────
+   FLOATS, attached to the selection, rather than docking in its own row.
+   This reverses the earlier decision recorded here, and the reason the old
+   one was right no longer holds: a floating bar used to cover the top of a
+   9:16 artboard (exactly where title text sits), so the bar was docked and
+   paid for with a row. .stage-wrap now reserves a real margin band above
+   the artboard and stageFitSize() honours it, so the bar has somewhere to
+   float that is NOT over the artwork — it gets the attachment of a floating
+   toolbar and the row back, instead of trading one for the other.
+   Placement is floating-toolbar-math.js; it is driven from the Fabric
+   selection in fabric-overlay.js. */
+.ctx-toolbar {
+  position: absolute;
+  /* `left` is the bar's CENTRE — placeFloatingToolbars returns centres, and
+     this is what makes that true. Same contract as .fabric-toolbar. */
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  /* Sizes to its content now that it is not a flex child filling a row.
+     Deliberately NOT max-width: 100% — that resolves against the artboard,
+     and a bar carrying every verb is wider than a portrait artboard, so it
+     overflow-scrolled and hid Fit/Fill. The bar is allowed to use the empty
+     stage either side; floating-toolbar-math keeps its centre in bounds. */
+  width: max-content;
+  background: var(--tv-surface);
+  border: 1px solid var(--tv-line-strong);
+  border-radius: 999px;
+  padding: 10px 10px;
+  box-shadow: 0 6px 18px -6px rgba(16,18,23,.25);
+  /* nowrap is explicit because this element also carries Bootstrap's
+     .btn-toolbar, which sets flex-wrap: wrap — without overriding it the bar
+     silently grew to two rows as soon as the verbs stopped fitting. */
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ctx-toolbar::-webkit-scrollbar { display: none; }
+.ctx-toolbar[hidden] { display: none; }
+.ctx-toolbar .ctx-btn {
+  --bs-btn-padding-y: .3rem;
+  --bs-btn-padding-x: .6rem;
+  --bs-btn-font-size: .8125rem;
+  --bs-btn-font-weight: 500;
+  --bs-btn-color: var(--tv-ink-soft);
+  --bs-btn-bg: transparent;
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: var(--tv-ink);
+  --bs-btn-hover-bg: var(--tv-bg);
+  --bs-btn-hover-border-color: transparent;
+  /* :active is the MOUSE-DOWN state, not the selected state — the selected
+     verb gets its accent fill from the .active/[aria-pressed] rule further
+     down, which sets background and colour directly and does not read these.
+     So all these did was paint an accent BORDER for the duration of a click,
+     and since --tv-accent is near-black ink (#2a2d36) that read as a black
+     ring snapping around whatever you pressed. Worst on the colour swatch,
+     which has no fill of its own for it to blend into. Reported. */
+  --bs-btn-active-color: var(--tv-ink);
+  --bs-btn-active-bg: var(--tv-bg);
+  --bs-btn-active-border-color: transparent;
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-disabled-border-color: transparent;
+  --bs-btn-focus-box-shadow: none;
+  --bs-btn-border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+}
+/* Bootstrap squares the inner corners of anything inside a .btn-group, and
+   its `.btn-group > .btn:not(:first-child)` selectors outrank a plain class,
+   so the pill corners came back as `999px 0 0 999px`. The groups no longer
+   draw themselves, so their children should not be seamed to each other
+   either. */
+.ctx-toolbar .btn-group > .ctx-btn,
+.ctx-toolbar .btn-group > .ctx-btn:not(:first-child),
+.ctx-toolbar .btn-group > .ctx-btn:not(:last-child) {
+  border-radius: 999px;
+}
+
+/* The contextual toolbar IS the panel's tab bar now, so the in-panel copy
+   would be the same control twice, three inches apart. Hidden on desktop
+   only — the mobile sheet still has no toolbar above it and needs its own. */
+@media (min-width: 641px) {
+  .editor-drawer .layer-card > .tv-tabs,
+  .editor-drawer [data-settings-panel] > .tv-tabs { display: none; }
+}
+
+/* ── Content panes (Media / Elements / Icons) ────────────────────────
+   Formerly one "Assets" panel with a 4-tab strip picking between these —
+   split into three rail destinations (see ROADMAP.md "Rail reorg"), so the
+   tab-strip-specific rules that used to live here are gone. What's left is
+   genuinely shared geometry: each pane is a flex column so its picker's grid
+   scrolls under a sticky header rather than the whole pane scrolling. */
+.drawer-section[data-section="media"],
+.drawer-section[data-section="shapes"],
+.drawer-section[data-section="elements"],
+.drawer-section[data-section="icons"] { flex-direction: column; min-height: 0; }
+.assets-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 .625rem .625rem; }
+.picker-host[hidden] { display: none; }
+/* The picker bodies arrive with modal padding they no longer need. */
+.picker-host > .modal-body { padding: 0 !important; }
+.assets-upload {
+  display: flex; align-items: center; justify-content: center; gap: .5rem;
+  border: 1px dashed var(--tv-line-strong);
+  padding: 1.25rem .75rem;
+}
+.assets-upload:hover { border-color: var(--tv-accent); color: var(--tv-accent); }
+
+/* The pickers' grid was sized for a wide modal: 4 columns and a 480px cap.
+   In a 340px panel that gives thumbnails too small to judge, and the cap
+   fights the panel's own scrolling. Two columns, no cap — the .assets-body
+   is the scroll container here. */
+.picker-host .pexels-grid {
+  grid-template-columns: repeat(2, 1fr);
+  max-height: none;
+  overflow-y: visible;
+}
+/* Search and its button stop competing for one narrow row. Also matches
+   inside .assets-sticky-header (the Elements panel's row is one level deeper
+   there, wrapped together with its category tabs so both stay pinned as one
+   unit — the direct-child form alone would miss it now). */
+.picker-host .modal-body > .d-flex,
+.picker-host .assets-sticky-header > .d-flex {
+  flex-wrap: wrap;
+  gap: .5rem !important;
+}
+/* Pinned above the grid, inside .assets-body's own scroll (see mountPexelsInline
+   / mountElementsInline, which reparent a modal's body in here). Solid
+   background is required, not decorative — without it the grid's thumbnails
+   show straight through as it scrolls underneath. */
+.picker-host .assets-sticky-header,
+.picker-host .modal-body > .d-flex.assets-sticky-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--tv-surface);
+  padding-bottom: .5rem;
+}
+.picker-host .input-group { flex: 1 1 100%; }
+.picker-host .tv-segment { width: 100%; }
+.picker-host .tv-segment .seg-btn { flex: 1; }
+/* Element categories (Emoji's group chips) stay a single scrolling row
+   rather than wrapping into a wall of chips that pushes the grid off-screen.
+   Graphics no longer uses this row — see elements-picker.js. */
+.picker-host #elementTabs { flex-wrap: nowrap; overflow-x: auto; }
+.picker-host #elementTabs .seg-btn { flex: 0 0 auto; }
+
+/* Panels fill the drawer. They were authored for a fixed-width settings
+   column and never had to ask for the space; inside a flex column they do. */
+.editor-drawer .drawer-section > *,
+.editor-drawer .editor-settings-pane > * { width: 100%; }
+.editor-drawer .editor-settings-pane { overflow-y: auto; }
+/* The layer card is the real content of a layer panel — it should not sit
+   indented inside another padded box. */
+.editor-drawer .layer-card { width: 100%; }
+
+/* Pagination is retired in favour of endless scroll; the markup stays because
+   main.js and pexels.js still reference the ids. */
+.picker-host #pexelsPagination { display: none !important; }
+
+/* Panel-width grid densities.
+   Six masks to a row was sized for the old wide settings column; four is
+   legible at 340px. Motion and FX cards carry a label beside their icon, so
+   two per row. `!important` throughout because several of these grids set
+   grid-template-columns INLINE, which no stylesheet rule can otherwise beat.
+   Loop motion stays three-up: its labels are single words (Marquee, Breathe,
+   Shake, Glow) and three fit comfortably.
+
+   The awkward bit: on a TEXT layer `${id}FxCardGrid` IS the loop grid and
+   lives in the motion pane, while on a photo layer the same id suffix is the
+   texture FX grid in the fx pane. So these are keyed on the PANE, not the id
+   — the id alone cannot tell them apart. */
+.editor-drawer .motion-card-grid { grid-template-columns: repeat(2, 1fr) !important; }
+.editor-drawer [data-tab="motion"] [id$="FxCardGrid"] { grid-template-columns: repeat(3, 1fr) !important; }
+/* Blend keeps its own three-up: short names, read as a row of modes rather
+   than a list of effects. */
+.editor-drawer [id$="BlendGrid"] { grid-template-columns: repeat(3, 1fr) !important; }
+/* Every other drawer-section gets pt-2 for the gap under .drawer-head; this
+   one's top padding was 0, so the "current media" card sat flush against
+   the "Replace media" title bar with no breathing room. Reported. */
+.assets-current { padding: .5rem .625rem .5rem; }
+.assets-current[hidden] { display: none; }
+
+/* Fit and Fill do not open a panel, so they sit apart from the verbs that do.
+   The gap is the message. */
+.ctx-toolbar .ctx-frame-group { margin-left: .375rem; padding-left: 0; border-left: 0; }
+.ctx-toolbar .ctx-frame-group .ctx-btn i { font-size: .875rem; }
+
+/* Brand indent. This once centred a logo MARK on the rail's icon column; that
+   mark is gone and the brand is a wordmark, so the rule now only sets where
+   the word starts. Kept at .75rem deliberately — it no longer tracks
+   --tv-rail-w, and should not be "restored" to do so. */
+#appHeader { padding-left: .75rem !important; }
+
+/* ── Assets search ────────────────────────────────────────────────────
+   One field with a magnifier, no button. The button made a narrow row into
+   two cramped halves; searching happens on input and on Enter. */
+.picker-host #pexelsSearchBtn { display: none; }
+.picker-host .input-group { position: relative; }
+.picker-host #pexelsSearchInput,
+.picker-host #emojiSearchInput {
+  padding-left: 2rem;
+  border-radius: var(--tv-radius-sm) !important;
+  background-color: var(--tv-bg);
+  border-color: transparent;
+  font-size: .8125rem;
+}
+.picker-host #pexelsSearchInput:focus,
+.picker-host #emojiSearchInput:focus {
+  background-color: var(--tv-surface);
+  border-color: var(--tv-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tv-accent) 15%, transparent);
+}
+/* Magnifier drawn on the wrapper so it never scrolls with the value. */
+.picker-host .input-group::before {
+  content: "";
+  position: absolute;
+  left: .625rem; top: 50%;
+  width: 14px; height: 14px;
+  transform: translateY(-50%);
+  z-index: 4;
+  pointer-events: none;
+  opacity: .45;
+  background: currentColor;
+  -webkit-mask: var(--tv-search-icon) center / contain no-repeat;
+  mask: var(--tv-search-icon) center / contain no-repeat;
+}
+:root {
+  --tv-search-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.44.06.783.4l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.8-.385M12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0'/%3E%3C/svg%3E");
+}
+
+/* ── Utility bar: one radius, one height, grouped controls outlined ────
+   Every control in this bar used a different radius — chip 11, verbs 8,
+   undo/redo 11, "New scene" a 999px pill — and four different heights. They
+   are one row of peers, so they share --tv-radius-sm and 30px. The tokens
+   already existed; the pill simply ignored them. */
+.audio-transport-source,
+.tb-btn,
+.preview-format-pill {
+  border-radius: var(--tv-radius-sm);
+  min-height: 30px;
+}
+.preview-format-pill { border-radius: var(--tv-radius-sm); }
+
+/* No boxes inside the box.
+   Outlining each set made sense when the bar WAS the row: the outline was
+   what separated the verbs from the track chip and the undo/redo cluster
+   sharing that strip with them. The bar is now its own floating pill with
+   its own border and shadow, so those outlines became a border inside a
+   border — three nested boxes for one toolbar. The groups survive in the
+   DOM for grouping semantics (role="group"); they just stop drawing
+   themselves, and separation is carried by spacing instead. */
+.ctx-toolbar .btn-group {
+  border: 0;
+  background: none;
+  overflow: visible;
+  gap: 2px;
+}
+.ctx-toolbar .btn-group .ctx-btn { border-radius: 999px; min-height: 28px; }
+/* Spacing, not a rule, between the sets. */
+.ctx-toolbar .ctx-frame-group { border-left: 0; padding-left: 0; margin-left: .375rem; }
+
+/* Duplicate / Delete sit at the far right of the utility bar — verbs on the
+   selection, always available regardless of which panel is open. */
+/* Quick controls — colour, bold, italic — surfaced onto the bar itself.
+   A swatch has to SHOW the colour, so the button is a frame and the dot
+   inside it is the value; painting the button's own background instead
+   would fight the shared .ctx-btn hover/active states. */
+.ctx-toolbar .ctx-swatch { padding-inline: .4rem; }
+.ctx-toolbar .ctx-swatch-dot {
+  display: block; width: 16px; height: 16px; border-radius: 999px;
+  /* Against a white bar a light swatch would have no edge at all, and
+     against a dark one a black swatch would vanish — an inset hairline
+     reads on both without tinting the colour being shown. */
+  box-shadow: inset 0 0 0 1px rgba(16,18,23,.25);
+}
+/* B and I carry their meaning in their own shape, which is the point of
+   using letters rather than icons here. */
+.ctx-toolbar .ctx-style { min-width: 30px; font-size: .875rem; }
+.ctx-toolbar .ctx-style--bold { font-weight: 700; }
+.ctx-toolbar .ctx-style--italic { font-style: italic; font-family: var(--bs-font-serif, serif); }
+.ctx-toolbar .ctx-btn--danger { --bs-btn-hover-color: var(--tv-danger); --bs-btn-hover-bg: color-mix(in srgb, var(--tv-danger) 10%, transparent); }
+
+/* ── One bar height, everywhere ───────────────────────────────────────
+   The utility bar was sized by its contents, so it measured 46px with a text
+   layer selected and 48px with a photo — the Fit/Fill icons are taller than
+   plain labels. A chrome row that changes height when you click a different
+   layer is the kind of thing you see once and cannot unsee.
+
+   The drawer's header shares the token, so the panel title and the verbs sit
+   on exactly the same baseline. Both are the first row of their column and
+   both start at the top of .main, so equal height means aligned. */
+:root { --tv-bar-h: 48px; }
+.editor-drawer .drawer-head {
+  height: var(--tv-bar-h);
+  min-height: var(--tv-bar-h);
+  padding: 0 .875rem;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--tv-line);
+}
+/* Fixed so an icon-bearing verb cannot grow the row. */
+.ctx-toolbar { height: 44px; }
+.ctx-toolbar .btn-group { height: 30px; align-items: center; }
+
+/* ── Chrome control system ────────────────────────────────────────────
+   One resting style and one hover for every control in the top bars. The
+   audit found three border colours (--tv-line, --tv-line-strong, ink), four
+   backgrounds (surface, --tv-bg, 85% white, transparent) and FIVE different
+   hovers across a single row:
+
+     rail button      bg only
+     New scene        bg to pure white, border unchanged
+     undo / redo      bg + border darkened   (.tv-btn-ghost)
+     audio chip       border to accent, no bg change
+     toolbar verb     bg only
+
+   Resting: surface fill, --tv-line edge. Hover: --tv-bg fill, --tv-line-strong
+   edge, ink text. Bordered and borderless controls differ only in whether the
+   edge moves, so they read as the same family. */
+.audio-transport-source,
+.tb-btn,
+.preview-format-pill,
+#appHeader .btn.tv-btn-ghost {
+  background: var(--tv-surface);
+  border: 1px solid var(--tv-line);
+}
+.audio-transport-source:hover,
+.tb-btn:hover,
+.preview-format-pill:hover,
+#appHeader .btn.tv-btn-ghost:hover,
+#appHeader .btn.tv-btn-ghost:focus {
+  background: var(--tv-bg);
+  border-color: var(--tv-line-strong);
+  color: var(--tv-ink);
+}
+/* Borderless controls: same fill and text, no edge to move. */
+.editor-rail .rail-btn:hover,
+.editor-drawer .drawer-close:hover,
+.ctx-toolbar .ctx-btn:hover {
+  background: var(--tv-bg);
+  color: var(--tv-ink);
+}
+/* Selected verb stays the one accent-filled thing in the bar, so "which panel
+   am I in" is never ambiguous. */
+.ctx-toolbar .ctx-btn.active,
+.ctx-toolbar .ctx-btn[aria-pressed="true"] {
+  background: var(--tv-accent);
+  color: #fff;
+}
+/* Keyboard focus is visible on every one of them, which it was not before. */
+.audio-transport-source:focus-visible,
+.tb-btn:focus-visible,
+.preview-format-pill:focus-visible,
+.ctx-toolbar .ctx-btn:focus-visible {
+  outline: 2px solid var(--tv-accent);
+  outline-offset: 1px;
+}
+
+/* Icon buttons centre their glyph, and nothing squeezes it.
+   The drawer's close button inherited `padding: 1px 6px` from a button reset,
+   which left a 24px icon in a 16px content box — the glyph sat 4px right of
+   the 28px hover square. Measured, not eyeballed. */
+.editor-drawer .drawer-close,
+.audio-transport-play {
+  padding: 0;
+  place-items: center;
+}
+.editor-drawer .drawer-close svg { width: 15px; height: 15px; }
+/* A right-pointing triangle centred by its bounding box reads left-of-centre;
+   the nudge is optical, which is why it is 1px and not derived from anything. */
+.audio-transport-play svg { width: 15px; height: 15px; }
+/* A right-pointing triangle reads left-of-centre even when its bounding box is
+   centred, so it gets a 1px nudge. A square does not — hence the scoping. */
+.audio-transport-play[data-tv-icon="play"] svg { transform: translateX(1px); }
+
+/* Icon sizing, app-wide.
+   This was scoped to #appHeader, which is why the header looked right and the
+   toolbar, rail and download button rendered at lucide's 24px default. An icon
+   with no size is not "unstyled", it is 24px — so the default has to be global
+   and the exceptions explicit.
+   flex-shrink guards against an icon being squeezed by a long label beside it. */
+[data-lucide], svg.lucide {
+  width: var(--tv-icon); height: var(--tv-icon); flex-shrink: 0;
+}
+/* Standalone targets rather than button adornments. */
+.editor-rail [data-lucide], .editor-rail svg.lucide {
+  width: var(--tv-icon-lg); height: var(--tv-icon-lg);
+}
+/* A caret is an adornment on a label, not an icon in its own right. */
+#authBtn [data-lucide], #authBtn svg.lucide {
+  width: var(--tv-icon-sm); height: var(--tv-icon-sm);
+}
+
+/* Locked layers: the card is inert.
+   Paired with applyLayerLockUI's `disabled` sweep, which cannot cover controls
+   built after it runs — this can, because it applies to the subtree rather
+   than to a snapshot of it. Per the rule that a locked layer may only be
+   reordered, nothing inside the card is interactive; the lock toggle itself
+   lives in the nav row, outside this subtree, so it stays reachable. */
+.layer-card.is-locked { pointer-events: none; }
+/* `inert` (set alongside this class) already blocks interaction and focus;
+   this is the visual half, so a locked card also LOOKS unavailable. */
+.layer-card.is-locked { opacity: .55; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   TOP NAV — gradient
+   Applies to every page that renders the shared header (header.js), so the
+   editor, templates, account and admin all get it from one place.
+   Scoped to #appHeader ONLY: the rail, toolbar and panels stay light, which
+   is the Canva structure — one coloured frame, everything else neutral.
+   Overrides the frosted-glass `header` rule above; the blur is dropped
+   because a translucent gradient over a scrolling artboard shimmers.
+══════════════════════════════════════════════════════════════════════════ */
+#appHeader {
+  background: linear-gradient(90deg, var(--tv-nav-from), var(--tv-nav-to));
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 0;
+  color: var(--tv-nav-ink);
+}
+#appHeader .tv-brand-name,
+#appHeader .nav-hint { color: var(--tv-nav-ink); }
+#appHeader .nav-hint { opacity: .85; }
+/* Brand mark inverts: ink-on-white would punch a hole in the gradient. */
+#appHeader .tv-brand-mark {
+  background: var(--tv-nav-ctl);
+  color: var(--tv-nav-ink);
+}
+
+/* Controls on the gradient. These override the shared top-bar system above,
+   which paints --tv-surface on --tv-line — invisible against a saturated
+   background. */
+#appHeader .btn.tv-btn-ghost,
+#appHeader .btn.tv-btn-ghost:link {
+  background: var(--tv-nav-ctl) !important;
+  border-color: var(--tv-nav-ctl-edge) !important;
+  color: var(--tv-nav-ctl-ink) !important;
+  font-weight: var(--tv-nav-ctl-weight);
+}
+#appHeader .btn.tv-btn-ghost:hover,
+#appHeader .btn.tv-btn-ghost:focus {
+  background: var(--tv-nav-ctl-hover) !important;
+  border-color: var(--tv-nav-ctl-edge-hover) !important;
+  /* Hover goes to full white — the label brightening is the feedback, so the
+     resting state does not have to be loud to stay legible. */
+  color: var(--tv-nav-ink) !important;
+}
+/* The one filled button stays filled, but inverts: white on colour reads as
+   the primary action, where ink-on-colour would just look like another chip. */
+#appHeader .btn.tv-btn-ink {
+  background: var(--tv-nav-ink);
+  color: var(--tv-ink);
+  border-color: var(--tv-nav-ink);
+  font-weight: var(--tv-nav-ctl-weight);
+}
+#appHeader .btn.tv-btn-ink:hover,
+#appHeader .btn.tv-btn-ink:focus {
+  background: var(--tv-nav-ink);
+  color: var(--tv-ink);
+  border-color: var(--tv-nav-ink);
+  filter: brightness(.92);
+}
+/* Disabled Preview/Download must not read as "available but colourless". */
+#appHeader .btn:disabled,
+#appHeader .btn[disabled] { opacity: .45; }
+
+/* The account dropdown PANEL stays light — it is a surface, not chrome. */
+#appHeader .tv-account-menu { color: var(--tv-ink); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   CANVAS AREA — surface + frame
+   Pinned to the id: the class-level rule lost to a later selector, so the
+   darker stage never applied. Both are tokens so the surface and the frame
+   can be tuned independently:
+     --tv-stage-bg    how dark the area around the artboard is
+     --tv-stage-edge  how dark the frame around that area is (raise the alpha)
+   The darker surface is what makes the 8px gap around the artboard visible at
+   all — artboard, gap and transport were three near-whites, so correct
+   spacing read as none.
+══════════════════════════════════════════════════════════════════════════ */
+#previewStage {
+  border: 1px solid var(--tv-stage-edge);
+  background-color: var(--tv-stage-bg);
+  background-image: radial-gradient(var(--tv-stage-dot) var(--tv-stage-dot-size), transparent var(--tv-stage-dot-size));
+  background-size: var(--tv-stage-dot-gap) var(--tv-stage-dot-gap);
+  /* Pinned to the top-left of the pane rather than scrolling with content: the
+     grid is chrome describing the surface, not part of the scene, so it must
+     not appear to move when the artboard is panned. */
+  background-attachment: local;
+  background-position: 0 0;
+}
+
+/* Nav waveform: decoration behind the header's content, left third only.
+   Masked at the right edge as well as alpha-faded in the draw loop, so it
+   dissolves under the nav rather than ending on a line. pointer-events:none
+   because it must never intercept a click meant for the brand or a button. */
+.nav-waveform {
+  position: absolute;
+  left: 0; top: 0;
+  pointer-events: none;
+  z-index: 0;
+  /* Sits back by default so it stays ambient, and lifts when the transport is
+     hovered — which is what connects the two: the decoration is THIS track,
+     not a generic flourish. Cheap to do here rather than in the draw loop,
+     which would mean repainting on a hover. */
+  opacity: .35;
+  transition: opacity .25s ease;
+  -webkit-mask-image: linear-gradient(90deg, #000 55%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 55%, transparent 100%);
+}
+/* The header is a flex row; its children need to sit above the canvas. */
+#appHeader > div { position: relative; z-index: 1; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   TRANSPORT — controls row + scrubber row
+   The time readout lives in .audio-transport-controls now, not here — see
+   the .audio-transport-loaded comment further up for why the strip is two
+   rows instead of one.
+══════════════════════════════════════════════════════════════════════════ */
+.audio-transport-main .clip-section {
+  display: flex;
+  align-items: center;
+}
+.audio-transport-main .timeline-wrap,
+.audio-transport-main .timing-lane-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Hovering the transport lifts the header decoration, linking the two. :has()
+   so no JS is involved — a hover must never schedule a repaint. */
+body:has(.audio-transport:hover) .nav-waveform { opacity: 1; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Templates panel
+
+   Canva's grid: three across, hairline gutters, square corners, no captions.
+   The poster IS the identity — a name under a 9:16 thumbnail is a second row
+   of chrome saying what the image already said, and it halves how many
+   templates fit on screen. Name survives as the tooltip and the accessible
+   label, so nothing is lost to a screen reader or a hover.
+══════════════════════════════════════════════════════════════════════════ */
+/* ── Text library ──────────────────────────────────────────────────────────
+   A preset card previews its own typeface, so the card is mostly whitespace
+   around one line of type. Bands are stacked, not tabbed: there are only three
+   and the whole point is seeing the size hierarchy at once. */
+.drawer-section[data-section="text"] { gap: .5rem; min-height: 0; overflow-y: auto; }
+.text-preset-band + .text-preset-band { margin-top: .9rem; }
+.text-preset-band-label {
+  font-size: .6875rem; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--tv-ink-soft); margin-bottom: .4rem;
+}
+.text-preset-grid { display: flex; flex-direction: column; gap: .4rem; }
+.text-preset-card {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; min-height: 56px; padding: .5rem .6rem;
+  background: var(--tv-surface-2, rgba(255, 255, 255, .04));
+  border: 1px solid var(--tv-line, rgba(255, 255, 255, .1));
+  border-radius: var(--tv-radius-sm); color: inherit; cursor: pointer;
+  /* The preview line is the preset's own font at its own weight; anything
+     that overflows is clipped rather than allowed to widen the drawer. */
+  overflow: hidden;
+}
+.text-preset-card > span { display: block; line-height: 1.15; white-space: nowrap; }
+.text-preset-card:hover { border-color: var(--tv-accent, #fdd835); }
+.text-preset-card:focus-visible { outline: 2px solid var(--tv-accent, #fdd835); outline-offset: 2px; }
+
+/* ── Waveform library ──────────────────────────────────────────────────────
+   One column, full width, same shape as the text preset list: each card
+   shows the real style at a size worth looking at rather than a name in a
+   dropdown. The canvas is ink-on-transparent regardless of the live
+   waveColor — a picker previewing SHAPE should not also be guessing at
+   contrast against every possible artboard background. */
+.drawer-section[data-section="waveform"] { gap: .5rem; min-height: 0; overflow-y: auto; }
+.wave-style-grid { display: flex; flex-direction: column; gap: .4rem; }
+.wave-style-card {
+  display: flex; flex-direction: column; align-items: center; gap: .3rem;
+  width: 100%; padding: .5rem;
+  background: var(--tv-surface-2, rgba(255, 255, 255, .04));
+  border: 1px solid var(--tv-line, rgba(255, 255, 255, .1));
+  border-radius: var(--tv-radius-sm); color: inherit; cursor: pointer;
+}
+.wave-style-card canvas { display: block; width: 100%; max-width: 260px; }
+.wave-style-label {
+  font-size: .75rem; color: var(--tv-ink-soft, #61646b);
+}
+.wave-style-card:hover { border-color: var(--tv-accent, #fdd835); }
+.wave-style-card:focus-visible { outline: 2px solid var(--tv-accent, #fdd835); outline-offset: 2px; }
+.wave-style-card.selected {
+  border-color: var(--tv-accent, #fdd835);
+  background: var(--tv-surface-3, rgba(253, 216, 53, .08));
+}
+.wave-style-card.selected .wave-style-label { color: var(--tv-ink, inherit); font-weight: 600; }
+
+.drawer-section[data-section="templates"] {
+  gap: .5rem;
+  min-height: 0;              /* lets .templates-body own the scroll */
+  /* No padding rule: the inset comes from --tv-drawer-pad on .drawer-section. */
+}
+.templates-search { border-radius: var(--tv-radius-sm); }
+.templates-samesize {
+  display: flex; align-items: center; gap: .45rem;
+  font-size: .8125rem; color: var(--tv-ink-soft); cursor: pointer;
+  margin: 0; line-height: 1.3;
+}
+.templates-samesize > span:first-of-type { flex: 1 1 auto; min-width: 0; }
+.templates-samesize .form-check-input { margin: 0; flex: none; }
+/* What the filter is hiding. Muted and to the right — a footnote on the
+   toggle, not a warning. */
+.templates-hidden-count {
+  margin-left: auto; font-size: .75rem; color: var(--tv-ink-soft); opacity: .75;
+  white-space: nowrap;
+}
+/* The inset is the SECTION's padding, and the grid pulls back against that
+   known value rather than an invented one.
+   Two earlier attempts got this wrong in opposite directions: a negative
+   margin against a --tv-drawer-pad variable that does not exist (grid landed
+   outside the drawer, under the rail), then margin-inline on the children —
+   which shifts without shrinking, because Bootstrap sets width:100% on
+   .form-control and that beats flex stretch. Everything sat 8px past the
+   panel's right edge. */
+.templates-body {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto;
+  /* Explicit, not inherited: `overflow-y: auto` alone computes overflow-x to
+     `auto` as well, so anything a pixel wider than this box earns a horizontal
+     scrollbar. The half-bleed below used to be exactly that. */
+  overflow-x: hidden;
+}
+/* The grid sits inside the panel inset like everything else. It was
+   half-bleeding past it, which bought a few pixels of thumbnail and cost a
+   horizontal scrollbar — a bad trade. */
+.templates-grid { margin-inline: 0; }
+.templates-save {
+  margin: 0 0 .5rem; display: flex; align-items: center;
+  justify-content: center; gap: .4rem;
+}
+.templates-save svg { width: 14px; height: 14px; }
+
+.templates-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  align-content: start;
+}
+.template-tile-wrap { position: relative; }
+.template-tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0; border: 0; background: var(--tv-bg);
+  border-radius: 0;           /* square, like Canva — the poster is the card */
+  overflow: hidden; cursor: pointer;
+  line-height: 0;             /* no descender gap under the image */
+}
+.template-tile-delete {
+  position: absolute; top: 3px; left: 3px; z-index: 1;
+  width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(22,24,29,.7); color: #fff; cursor: pointer;
+  opacity: 0; transition: opacity .12s, background .12s;
+}
+.template-tile-wrap:hover .template-tile-delete,
+.template-tile-delete:focus-visible { opacity: 1; }
+.template-tile-delete:hover { background: var(--tv-danger, #d64545); }
+.template-tile-delete:disabled { opacity: .5; cursor: wait; }
+.template-tile::after {
+  /* Hover affordance as an overlay ring rather than a border, so the tile
+     never changes size and the grid cannot reflow on hover.
+     The ring is --tv-overlay-accent (purple), not the near-black UI accent: a
+     2px near-black ring drawn ON a poster is invisible whenever that poster is
+     dark, which is why the hover appeared to work on some thumbnails and not
+     others. A selection colour has to survive whatever artwork is under it. */
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  box-shadow: inset 0 0 0 2px transparent; transition: box-shadow .12s;
+}
+.template-tile:hover::after { box-shadow: inset 0 0 0 2px var(--tv-overlay-accent); }
+.template-tile:focus-visible { outline: 2px solid var(--tv-overlay-accent); outline-offset: -2px; }
+.template-tile-img {
+  width: 100%; aspect-ratio: 9 / 16; object-fit: cover; display: block;
+  background: var(--tv-bg);
+}
+.template-tile-img--empty {
+  display: flex; align-items: center; justify-content: center; color: var(--tv-ink-soft);
+}
+/* Shown only when the template's ratio differs from the scene's, so it reads
+   as "this will change your size" rather than as a label on everything. */
+.template-tile-ratio {
+  position: absolute; top: 3px; right: 3px;
+  padding: .05rem .25rem;
+  background: rgba(22,24,29,.78); color: #fff;
+  font-size: .5625rem; font-weight: 600; letter-spacing: .02em; line-height: 1.5;
+}
+.templates-empty {
+  grid-column: 1 / -1; margin: 1rem 0; text-align: center;
+  font-size: .8125rem; color: var(--tv-ink-soft); line-height: 1.4;
+}
+
+/* ── Toast ───────────────────────────────────────────────────────────────
+   Bootstrap's default is a message box: generous padding, and a close button
+   pushed to the far edge by `m-auto`, which on a short message leaves a band
+   of dead space between the text and the X. Tightened to the width of its
+   content, with the action sitting next to the message it belongs to. */
+#tvToast {
+  width: auto;
+  min-width: 0;
+  border-radius: 3px;
+}
+#tvToast .toast-body {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  padding: .5rem .625rem;
+  font-size: .8125rem;
+  white-space: nowrap;
+}
+
+/* Severity. `info` keeps the original tight dark pill. `warn` and `error`
+   carry weight the old single style could not: a colour, an icon, room to
+   wrap a real sentence, and (error) no auto-dismiss — the reason this
+   surface exists is that a "that video is 406 MB" reject in the 2.5s status
+   line went unnoticed. */
+#tvToast.tv-toast-warn  { background: #b45309 !important; } /* amber-700 */
+#tvToast.tv-toast-error { background: var(--tv-danger) !important; }
+#tvToast.tv-toast-warn .toast-body,
+#tvToast.tv-toast-error .toast-body {
+  white-space: normal;
+  align-items: flex-start;
+  line-height: 1.35;
+}
+#tvToast.tv-toast-warn,
+#tvToast.tv-toast-error { max-width: min(360px, calc(100vw - 2rem)); }
+#tvToast.tv-toast-warn .toast-body::before,
+#tvToast.tv-toast-error .toast-body::before {
+  content: "!";
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: .05rem;
+  border-radius: 50%;
+  background: rgba(255,255,255,.22);
+  color: #fff;
+  font-weight: 700;
+  font-size: .8rem;
+  line-height: 1.15rem;
+  text-align: center;
+}
+#tvToast.tv-toast-error .btn-close,
+#tvToast.tv-toast-warn .btn-close { align-self: flex-start; margin-top: .35rem !important; }
+#tvToast .btn-close {
+  margin: 0 .5rem 0 0 !important;   /* beats Bootstrap's m-auto, which is what
+                                       stretched the gap on short messages */
+  padding: .5rem;
+  flex: none;
+  align-self: center;
+  opacity: .5;
+}
+#tvToast .btn-close:hover { opacity: .9; }
+/* The undo is the point of this toast, so it reads as a control rather than
+   as a link buried in a sentence. */
+.tv-toast-undo {
+  flex: none;
+  border: 1px solid rgba(255,255,255,.35);
+  background: transparent;
+  color: #fff;
+  font-size: .75rem;
+  font-weight: 600;
+  padding: .15rem .5rem;
+  border-radius: var(--tv-radius-xs);
+  cursor: pointer;
+  transition: background .12s, border-color .12s;
+}
+.tv-toast-undo:hover { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.6); }
+.tv-toast-undo:focus-visible { outline: 2px solid var(--tv-overlay-accent); outline-offset: 1px; }
+
+/* Restore bar — only present when there is a scene to go back to. Reads as a
+   notice rather than a control strip: it is the reload-proof half of undo. */
+.templates-restore {
+  display: flex; align-items: center; gap: .5rem;
+  padding: .4rem .5rem;
+  background: color-mix(in srgb, var(--tv-overlay-accent) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tv-overlay-accent) 30%, transparent);
+  border-radius: var(--tv-radius-xs);
+}
+.templates-restore-label {
+  flex: 1 1 auto; min-width: 0;
+  font-size: .75rem; line-height: 1.3; color: var(--tv-ink);
+}
+.templates-restore .btn { flex: none; font-size: .75rem; padding: .15rem .5rem; }
+
+/* The verb bar's responsive shedding system is gone with the docked row it
+   served. It existed to fit N buttons into a fixed-width row; a floating bar
+   sizes to its content and is centred within the stage by
+   floating-toolbar-math, so there is nothing to shed. */
+
+/* Groups keep their natural width. Without this they SHRINK to fit — the
+   buttons compress and their labels truncate mid-word ("Repl…"), which is
+   what the screenshots showed, while scrollWidth stayed equal to clientWidth
+   and reported no overflow at all. Nothing was measurably wrong, so nothing
+   degraded. Pinning the groups makes the spill real, and therefore fixable. */
+.ctx-toolbar > * { flex: 0 0 auto; }
+
+/* Template being applied. Applies take 4-5s, during which the artboard is
+   visibly half-built — assets arrive one at a time — so without this the
+   template reads as broken rather than as loading. */
+.templates-grid.is-applying .template-tile:not(.is-applying) { opacity: .45; pointer-events: none; }
+.template-tile.is-applying { cursor: progress; }
+.template-tile.is-applying .template-tile-img { filter: brightness(.45) saturate(.6); }
+.template-tile-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+  background: rgba(255,255,255,.25); overflow: hidden;
+}
+.template-tile-bar > span {
+  display: block; height: 100%; width: 0;
+  background: var(--tv-overlay-accent);
+  transition: width .2s ease;
+}
+/* No countable progress available: sweep instead of sitting at zero, which
+   reads as stalled. Same treatment as the upload bar. */
+.template-tile-bar.is-indeterminate > span {
+  width: 40%;
+  transition: none;
+  animation: tv-tile-sweep 1.1s ease-in-out infinite;
+}
+@keyframes tv-tile-sweep {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(350%); }
+}
+
+/* Template swap: dip the artboard rather than letting it pop.
+   The apply is fast now (81-450ms), so this is polish on top of speed, not
+   cover for it — the dip is shorter than the apply and reads as a transition
+   rather than a wait. Only the stage fades; the rail and panels stay put, so
+   the editor never looks like it is reloading. */
+.stage-wrap { transition: opacity 130ms ease-out; }
+.stage-wrap.is-template-swapping { opacity: .28; }
+@media (prefers-reduced-motion: reduce) {
+  .stage-wrap { transition: none; }
+  .stage-wrap.is-template-swapping { opacity: 1; }
+}
+
+/* ── "Getting started" attention border ────────────────────────────────────
+   The quick-start modal used to open itself on every first visit. It now opens
+   once and then lives behind this button, so the button has to earn a look
+   without becoming the loudest thing in the header.
+
+   A masked gradient ring rather than an outline or box-shadow: it follows the
+   button's own border-radius, sits outside the label so it never fights the
+   text, and animates by sliding the gradient rather than repainting layout.
+   The mask trick (paint the padding box, then punch out the content box) is
+   what keeps it a RING instead of a filled block. */
+@keyframes tv-glow-slide { to { background-position: 300% 0; } }
+
+.tv-glow-cta { position: relative; border-color: transparent; }
+.tv-glow-cta::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: linear-gradient(90deg, #fdd835, #ff6b6b, #b06bff, #4dabf7, #3ddc97, #fdd835);
+  background-size: 300% 100%;
+  animation: tv-glow-slide 4.5s linear infinite;
+  /* Standard property last so it wins where both are supported. */
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;   /* the ring must never eat the click it is advertising */
+}
+/* A soft bloom under the ring. Kept low-opacity: this is a hint, not an alert. */
+.tv-glow-cta::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #fdd835, #ff6b6b, #b06bff, #4dabf7, #3ddc97, #fdd835);
+  background-size: 300% 100%;
+  animation: tv-glow-slide 4.5s linear infinite;
+  filter: blur(7px);
+  opacity: .38;
+  z-index: -1;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tv-glow-cta::after, .tv-glow-cta::before { animation: none; }
+  .tv-glow-cta::before { opacity: .25; }
+}
+
+/* "Add a track" while there is no track.
+   This is the one action that unlocks preview and export — without it both are
+   disabled — and as a dashed ghost at the bottom of the screen it read as
+   decoration rather than the next step. Filled, larger and bolder, matching
+   .tv-btn-ink so it is the app's own primary treatment rather than a new one.
+   Nothing turns this off: audio-transport.js swaps the whole container for the
+   loaded transport as soon as a track lands. */
+.audio-transport-add.tv-glow-cta {
+  background: var(--tv-ink);
+  color: #fff;
+  font-size: 0.92rem;
+  font-weight: 650;
+  padding: 0.58rem 1.15rem;
+}
+.audio-transport-add.tv-glow-cta:hover {
+  background: #000;
+  color: #fff;
+}
+.audio-transport-add.tv-glow-cta i { opacity: .85; }

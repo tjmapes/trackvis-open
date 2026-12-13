@@ -1,0 +1,49 @@
+{
+  "name": "trackvis",
+  "version": "1.0.0",
+  "description": "TrackVis — a local music visualizer: turn a track and artwork into audio-reactive videos",
+  "license": "AGPL-3.0-only",
+  "homepage": "https://github.com/tjmapes/trackvis-open",
+  "main": "server.js",
+  "scripts": {
+    "start": "NODE_ENV=production node server.js",
+    "dev": "concurrently -n api,vite -c cyan,magenta \"node --watch server.js\" \"vite\"",
+    "dev:api": "node --watch server.js",
+    "dev:fe": "vite",
+    "dev:test": "concurrently -n api,vite -c cyan,magenta \"node server.js\" \"vite\"",
+    "build": "vite build",
+    "posters": "node scripts/capture-template-posters.mjs http://localhost:3000",
+    "changelog": "node scripts/draft-changelog.mjs",
+    "test": "node --test tests/*.test.js",
+    "test:e2e": "playwright test",
+    "test:e2e:all": "E2E_ALL=1 playwright test",
+    "test:all": "npm test && npm run test:e2e",
+    "audit:templates": "node scripts/audit-templates.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@sentry/browser": "^10.70.0",
+    "@sentry/node": "^9.5.0",
+    "canvas-confetti": "^1.9.4",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.2.0",
+    "mediabunny": "^1.52.3",
+    "mp4-muxer": "^5.2.2",
+    "mp4box": "^2.4.1",
+    "multer": "^1.4.5-lts.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.61.1",
+    "concurrently": "^10.0.3",
+    "fake-indexeddb": "^6.2.5",
+    "playwright": "^1.61.1",
+    "vite": "^8.1.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tjmapes/trackvis-open.git"
+  }
+}
